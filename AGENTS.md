@@ -30,7 +30,7 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 | 편집기 | CodeMirror 6 (Markdown 직접 입력, 코드 블록별 복사 버튼 — 02 · D-1) |
 | Markdown 표시 | react-markdown + remark-gfm + remark-breaks, **raw HTML 비활성화**. 링크 범위는 07 · 7.6.2 |
 | 코드 강조 (보기 모드) | Shiki — 필요한 언어·테마만 번들에 포함(목록: 07 · 7.6.1). CDN·원격 로딩 금지. JavaScript 정규식 엔진 + `codeToTokens` 사용, WASM 엔진과 `codeToHtml` 금지(12 · 12.4) |
-| Rust | rusqlite(`bundled`), rusqlite_migration, serde, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
+| Rust | rusqlite **0.43**(`bundled`. rusqlite_migration과 맞는 버전이라 0.44로 올리지 않는다, 03 · 3.2), rusqlite_migration, serde, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
 | 검색 | SQLite FTS5 trigram. 검색어가 3글자 미만이면 `LIKE` |
 
 새 의존성을 추가하려면 보고에 이름과 이유를 적는다. 위 목록 밖의 큰 라이브러리(SQLx, Tantivy, Zustand, 상태 관리·UI 프레임워크 등)는 프롬프트에서 허용한 경우에만 쓴다.
@@ -85,7 +85,7 @@ src-tauri/
 - 일반 테이블은 `STRICT`. ID는 `INTEGER PRIMARY KEY AUTOINCREMENT`.
 - DB 쪽 로직은 검색 색인 트리거(09 · 9.7)만 둔다.
 - 스키마 변경은 `src-tauri/migrations/`에 **새 파일을 추가**해서만 한다. 이미 있는 마이그레이션 파일은 수정하지 않는다. 기존 DB는 자동 백업에 성공한 뒤에만 마이그레이션한다(15 · 15.5).
-- 연결 시 `PRAGMA foreign_keys = ON`, `journal_mode = WAL`을 설정한다. 마이그레이션 파일 안에서는 PRAGMA를 설정하지 않는다(10 · T-5).
+- 연결하면 먼저 `user_version`을 읽고, 앱보다 새 버전이면 파일을 바꾸지 않고 끝낸다(11 · 11.3.1). 그다음 `PRAGMA foreign_keys = ON`, `journal_mode = WAL` 등(09 · 9.1)을 설정한다. 마이그레이션 파일 안에서는 PRAGMA를 설정하지 않는다(10 · T-5).
 - 메모 삭제는 휴지통 이동(소프트 삭제)이다. 영구 삭제는 휴지통에서 명시적으로 할 때만 한다.
 - 분류 삭제는 메모 원본을 지우지 않는다(R-10). 하위 분류 처리 규칙은 02 · 2.2를 따른다.
 
@@ -120,7 +120,7 @@ src-tauri/
 - 본문 Markdown에서 raw HTML을 렌더링하지 않는다(`dangerouslySetInnerHTML` 금지).
 - 링크는 Rust 명령 `open_external_url`로 연다(08 · K-2). 화면에서 opener·dialog 플러그인의 JavaScript API를 직접 쓰지 않는다.
 - TanStack Query는 `networkMode: "always"`, `retry: false`, `refetchOnWindowFocus: false`로 설정한다(13 · 13.5). 기본값은 오프라인에서 요청을 멈춘다.
-- 변경 명령이 진행 중이면 같은 동작을 다시 보내지 않는다. 메모 저장 중에는 편집기를 읽기 전용으로 둔다(13 · 13.8).
+- 변경 명령이 진행 중이면 같은 동작을 다시 보내지 않는다. 메모 저장 중에는 편집기를 읽기 전용으로 두고, 이동·새 메모·창 닫기를 무시한다(13 · 13.8).
 - 저장에 실패해도 작성 중인 내용을 지우지 않는다. 영역별 Error Boundary를 둔다(13 · 13.5).
 - 단축키가 겹치는 상황(입력 칸, 대화상자, 한글 조합 중)은 06 · 6.6.1을 따른다.
 
@@ -137,6 +137,7 @@ src-tauri/
 설계 근거: docs/plans 14
 
 - **개발 실행은 항상 `npm run dev:app`을 쓴다.** `npm run tauri dev`를 바로 쓰면 사용자의 실제 메모 DB를 열 수 있다(14 · Y-1). 식별자가 `.dev`로 끝나지 않는 디버그 빌드는 DB를 열기 전에 종료한다.
+- **배포 빌드 확인은 `npm run build:check`를 쓴다.** 개발용 DB를 연다. `npm run tauri build`는 사용자가 실제로 설치할 때만 쓴다(14 · 14.2).
 - 테스트는 실제 `recall.db`를 열지 않는다. 파일이 필요하면 `tempfile`을 쓴다.
 - 테스트마다 TC 번호를 한국어 주석으로 적는다. 시각은 `now` 값으로 넘기고 `sleep`을 쓰지 않는다.
 - 결함을 고칠 때는 먼저 그 결함을 재현하는 테스트를 추가한다(14 · Y-5).
