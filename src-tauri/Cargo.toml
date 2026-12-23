@@ -1,0 +1,16 @@
+[package]
+name = "recall"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "recall_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-window-state = "=2.5.1"
