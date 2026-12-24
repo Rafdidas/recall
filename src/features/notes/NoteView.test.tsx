@@ -47,6 +47,20 @@ it('휴지통에는 삭제일만 표시한다', () => {
   expect(screen.queryByRole('button', { name: /하위/ })).toBeNull();
 });
 
+// TC-NOTE-14: 본문 더블 클릭만 편집으로 연결하며 링크와 제목은 제외한다.
+it('본문에서만 더블 클릭 편집을 시작한다', () => {
+  const client = createQueryClient();
+  const edit = vi.fn();
+  render(<QueryClientProvider client={client}>
+    <NoteView note={{ ...note, body: '본문\n\n[연결](https://example.test)' }} {...callbacks} onEdit={edit} />
+  </QueryClientProvider>);
+  fireEvent.doubleClick(screen.getByRole('heading', { name: '제목' }));
+  fireEvent.doubleClick(screen.getByRole('link', { name: '연결' }));
+  expect(edit).not.toHaveBeenCalled();
+  fireEvent.doubleClick(screen.getByText('본문'));
+  expect(edit).toHaveBeenCalledOnce();
+});
+
 // F-09: 끄기 실패에는 기존 별을 유지하고 오류를 알린다.
 it('즐겨찾기 끄기가 실패하면 상태를 유지한다', async () => {
   vi.mocked(setFavorite).mockRejectedValue({ code: 'NOTE_IN_TRASH', message: '휴지통 오류', field: null });

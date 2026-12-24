@@ -6,12 +6,16 @@ import { QueryError } from '../../components/QueryError';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import { formatDate } from '../../lib/formatDate';
 import type { NoteSummary } from '../../api/types';
-export function HomeList({
+import { memo } from 'react';
+import { Button } from '../../components/motion/button/base';
+export const HomeList = memo(function HomeList({
   selectedId,
   onOpen,
+  onNew,
 }: {
   selectedId: number | null;
   onOpen(id: number): void;
+  onNew?(): void;
 }) {
   const query = useHome();
   if (!query.data)
@@ -45,7 +49,10 @@ export function HomeList({
         홈 · {totalNotes}
       </h1>
       {totalNotes === 0 ? (
-        <EmptyState>첫 메모를 만들어 보세요</EmptyState>
+        <EmptyState><div className="flex flex-col items-center gap-2">
+          <span>첫 메모를 만들어 보세요</span>
+          {onNew ? <Button size="sm" variant="outline" onClick={onNew}>새 메모</Button> : null}
+        </div></EmptyState>
       ) : (
         <>
           <h2 className="px-4 pt-4 pb-2 text-xs text-muted-foreground">즐겨찾기</h2>
@@ -64,4 +71,4 @@ export function HomeList({
       )}
     </>
   );
-}
+});

@@ -7,21 +7,27 @@ export function MainLayout({
   detail,
   detailId,
   toast,
+  topBar,
+  dialog,
+  detailMode,
 }: {
   sidebar: ReactNode;
   list: ReactNode;
   detail: ReactNode;
   detailId?: number | null;
   toast?: ReactNode;
+  topBar?: ReactNode;
+  dialog?: ReactNode;
+  detailMode?: string;
 }) {
   const detailRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (detailRef.current) detailRef.current.scrollTop = 0;
-  }, [detailId]);
+  }, [detailId, detailMode]);
   return (
     <div className="flex h-screen min-w-[960px] flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center border-b border-border px-4 font-semibold">
-        Recall
+        {topBar ?? 'Recall'}
       </header>
       <div className="flex min-h-0 flex-1">
         <aside className="relative w-60 shrink-0 overflow-y-auto border-r border-border bg-card">
@@ -38,6 +44,7 @@ export function MainLayout({
         </section>
       </div>
       {toast}
+      {dialog}
     </div>
   );
 }

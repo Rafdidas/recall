@@ -2,23 +2,35 @@
 import { useCallback } from 'react';
 import { useNote } from '../../api/queries';
 import { openExternalUrl } from '../../api/app';
-import type { AppError, ListRef } from '../../api/types';
+import type { AppError, ListRef, Note } from '../../api/types';
+import type { DetailMode } from '../../state/useAppView';
+import type { DraftControl } from '../../state/useDraft';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryError } from '../../components/QueryError';
 import { useToasts } from '../../state/useToasts';
 import { NoteView } from '../notes/NoteView';
 import { TrashNoteView } from '../trash/TrashNoteView';
+import { NoteEditor } from '../notes/NoteEditor';
+import { Button } from '../../components/motion/button/base';
 
 export function DetailPane({
   noteId,
   failure,
   onRetry,
   onSelectList,
+  mode,
+  draft,
+  onNew,
+  onEdit,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
   onRetry(id: number): void;
   onSelectList(list: ListRef): void;
+  mode?: DetailMode;
+  draft?: DraftControl;
+  onNew?(): void;
+  onEdit?(note: Note): void;
 }) {
   const query = useNote(noteId);
   const { showError } = useToasts();
@@ -26,6 +38,20 @@ export function DetailPane({
     void openExternalUrl({ url }).catch((error: AppError) => showError(error.message));
   }, [showError]);
   const copyError = useCallback(() => showError('복사하지 못했습니다'), [showError]);
+  if ((mode === 'edit' || mode === 'new') && draft?.draft) {
+    return (
+      <NoteEditor
+        key={draft.draft.session}
+        draft={draft.draft}
+        isSaving={draft.isSaving}
+        error={draft.error}
+        confirming={draft.confirming}
+        onChange={draft.change}
+        onSave={() => void draft.save()}
+        onCancel={draft.cancel}
+      />
+    );
+  }
   if (failure)
     return failure.error.code === 'NOT_FOUND' ? (
       <EmptyState>{failure.error.message}</EmptyState>
@@ -36,7 +62,10 @@ export function DetailPane({
         onRetry={() => onRetry(failure.id)}
       />
     );
-  if (noteId === null) return <EmptyState>왼쪽 목록에서 메모를 고르세요</EmptyState>;
+  if (noteId === null) return <EmptyState><div className="flex flex-col items-center gap-2">
+    <span>왼쪽 목록에서 메모를 고르세요</span>
+    {onNew ? <Button variant="outline" size="sm" onClick={onNew}>새 메모</Button> : null}
+  </div></EmptyState>;
   if (!query.data)
     return query.isError ? (
       <QueryError
@@ -48,6 +77,7 @@ export function DetailPane({
   return query.data.deletedAt !== null ? (
     <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError} />
   ) : (
-    <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError} />
+    <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError}
+      onEdit={onEdit ? () => onEdit(query.data!) : undefined} />
   );
 }

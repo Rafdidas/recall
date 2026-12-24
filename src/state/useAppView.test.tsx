@@ -7,6 +7,29 @@ import { invoke } from '@tauri-apps/api/core';
 import { createQueryClient } from '../api/queryClient';
 import { useNote } from '../api/queries';
 import { useAppView } from './useAppView';
+
+// TC-NOTE-12: 늦은 조회가 작성 화면을 덮지 않고 저장 결과는 재조회하지 않는다.
+it.each(['edit', 'new'] as const)('조회 중 %s로 전환한다', async (mode) => {
+  let finish!: (value: unknown) => void;
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve({ lastList: null, lastNoteId: null });
+    if (command === 'get_note') return new Promise((resolve) => { finish = resolve; });
+    return Promise.resolve();
+  });
+  const { result, client } = setup();
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  act(() => result.current.showNote(note(1)));
+  expect(client.getQueryData(['note', 1])).toEqual(note(1));
+  expect(invoke).not.toHaveBeenCalledWith('get_note', expect.anything());
+  let opening!: Promise<void>;
+  act(() => { opening = result.current.openNote(2); });
+  act(() => mode === 'edit' ? result.current.startEdit() : result.current.startNew());
+  await act(async () => { finish(note(2)); await opening; });
+  expect(result.current.mode).toBe(mode);
+  expect(result.current.noteId).toBe(mode === 'edit' ? 1 : null);
+  act(() => result.current.stopEdit());
+  expect(result.current.mode).toBe(mode === 'edit' ? 'view' : 'empty');
+});
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const note = (id: number, deletedAt: number | null = null) => ({
   id,

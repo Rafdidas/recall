@@ -1,10 +1,10 @@
 // 고정 탐색 항목과 전달받은 분류 트리를 배치한다.
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Home, Inbox, Trash2 } from 'lucide-react';
 import { NavItem } from '../../components/NavItem';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import type { ListRef, Sidebar as SidebarData } from '../../api/types';
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   data,
   list,
   tree,
@@ -57,4 +57,4 @@ export function Sidebar({
       </SharedLayoutBg>
     </nav>
   );
-}
+});

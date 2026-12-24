@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DetailPane } from './DetailPane';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -27,4 +27,17 @@ it('그리기 오류에는 원문을 표시하고 변경하면 복구한다', ()
   state.body = '새 본문';
   view.rerender(<QueryClientProvider client={client}><DetailPane {...props} /></QueryClientProvider>);
   expect(screen.getByText('새 본문').tagName).toBe('STRONG');
+});
+
+// TC-APP-16: 본문 표시 오류가 나도 편집 버튼은 사용할 수 있다.
+it('원문 표시 오류 중에도 편집한다', () => {
+  state.body = '원문\n내용';
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const edit = vi.fn();
+  const client = createQueryClient();
+  render(<QueryClientProvider client={client}><DetailPane noteId={1} failure={null}
+    onRetry={() => {}} onSelectList={() => {}} onEdit={edit} /></QueryClientProvider>);
+  expect(screen.getByText('서식을 표시하지 못해 원문을 보여 줍니다')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '편집' }));
+  expect(edit).toHaveBeenCalledOnce();
 });

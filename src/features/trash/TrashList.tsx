@@ -5,7 +5,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { QueryError } from '../../components/QueryError';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import { formatDate } from '../../lib/formatDate';
-export function TrashList({
+import { memo } from 'react';
+export const TrashList = memo(function TrashList({
   selectedId,
   onOpen,
 }: {
@@ -46,4 +47,4 @@ export function TrashList({
       )}
     </>
   );
-}
+});

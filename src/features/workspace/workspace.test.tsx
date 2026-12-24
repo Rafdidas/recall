@@ -3,6 +3,9 @@ import { fireEvent, render, screen, cleanup, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import App from '../../App';
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ onCloseRequested: async () => () => {}, destroy: async () => {} }),
+}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const summary = { id: 7, title: '테스트 메모', updatedAt: 1, deletedAt: null, isFavorite: true };
 const note = { ...summary, body: '첫 줄\n둘째 줄', createdAt: 1, categories: [] };
@@ -192,4 +195,173 @@ it('상세에서 미분류 칩을 누르면 목록으로 이동한다', async ()
   fireEvent.click(await within(detail).findByRole('button', { name: '미분류' }));
   expect(await screen.findByText('왼쪽 목록에서 메모를 고르세요')).toBeTruthy();
   expect(await screen.findByText('모든 메모가 분류되어 있습니다')).toBeTruthy();
+});
+
+// TC-APP-11, TC-NOTE-14: 새 메모를 버리고 다시 열면 이전 내용이 남지 않는다.
+it('변경 확인을 거쳐 새 메모를 다시 시작한다', async () => {
+  render(<App />);
+  await screen.findByRole('button', { name: '홈' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '저장 안 함' }));
+  await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe(''));
+});
+
+// TC-APP-11: 현재 목록을 다시 선택해도 확인창을 열지 않는다.
+it('작성 중 현재 목록을 다시 선택해도 이동하지 않는다', async () => {
+  render(<App />);
+  const homeButton = await screen.findByRole('button', { name: '홈' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
+  fireEvent.click(homeButton);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('작성 중');
+});
+
+// TC-NOTE-12: 저장 중에는 읽기 전용이고 새 메모와 이동 및 중복 저장을 무시한다.
+it('저장 응답 전에는 이동과 다시 저장을 무시한다', async () => {
+  let rejectSave!: (error: unknown) => void;
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve(saved);
+    if (command === 'get_sidebar') return Promise.resolve(sidebar);
+    if (command === 'get_home') return Promise.resolve(home);
+    if (command === 'create_note') return new Promise((_resolve, reject) => { rejectSave = reject; });
+    return Promise.resolve();
+  });
+  render(<App />);
+  await screen.findByRole('button', { name: '홈' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
+  fireEvent.click(screen.getByRole('button', { name: /저장 Ctrl/ }));
+  await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).readOnly).toBe(true));
+  expect(screen.getByLabelText('본문').getAttribute('contenteditable')).toBe('false');
+  fireEvent.keyDown(window, { ctrlKey: true, code: 'KeyS', key: 's' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /휴지통/ }));
+  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === 'create_note')).toHaveLength(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  rejectSave({ code: 'INTERNAL', message: '저장 실패', field: null });
+  await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).readOnly).toBe(false));
+  expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('작성 중');
+});
+
+// TC-APP-11: 저장하지 않은 내용을 유지하거나 버리면서 목록으로 이동한다.
+it.each(['취소', '저장 안 함'] as const)('다른 목록으로 이동할 때 %s를 선택한다', async (choice) => {
+  render(<App />);
+  await screen.findByRole('button', { name: '홈' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
+  fireEvent.click(screen.getByRole('button', { name: /휴지통/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: choice }));
+  if (choice === '취소') {
+    expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('작성 중');
+  } else {
+    expect(await screen.findByText('휴지통이 비어 있습니다')).toBeTruthy();
+  }
+});
+
+// TC-NOTE-12: 분류에서 새 메모를 만들면 당시 분류 번호를 전달한다.
+it('분류에서 저장할 때 분류를 기억하고 저장한 메모를 재열지 않는다', async () => {
+  saved = { lastList: { kind: 'category', categoryId: 2 }, lastNoteId: null };
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve(saved);
+    if (command === 'get_sidebar') return Promise.resolve(sidebar);
+    if (command === 'list_notes') return Promise.resolve([]);
+    if (command === 'create_note') return Promise.resolve(note);
+    if (command === 'get_note') return Promise.resolve(note);
+    return Promise.resolve();
+  });
+  render(<App />);
+  await screen.findByRole('heading', { name: '하위 · 0' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
+  fireEvent.click(screen.getByRole('button', { name: /저장 Ctrl/ }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
+    input: { title: '작성 중', body: '', categoryId: 2 },
+  }));
+  expect(await screen.findByText('첫 줄 둘째 줄')).toBeTruthy();
+  expect(vi.mocked(invoke).mock.calls.filter(([command, args]) => command === 'get_note' &&
+    (args as { input: { recordView: boolean } }).input.recordView)).toHaveLength(0);
+});
+
+// TC-NOTE-12: 홈과 휴지통에서 새 메모는 분류 없이 저장한다.
+it.each(['home', 'trash'] as const)('%s에서 분류 없이 저장한다', async (kind) => {
+  saved = { lastList: { kind }, lastNoteId: null };
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve(saved);
+    if (command === 'get_sidebar') return Promise.resolve(sidebar);
+    if (command === 'get_home') return Promise.resolve(home);
+    if (command === 'list_notes') return Promise.resolve([]);
+    if (command === 'create_note' || command === 'get_note') return Promise.resolve(note);
+    return Promise.resolve();
+  });
+  render(<App />);
+  await screen.findByRole('heading', { name: kind === 'home' ? '홈 · 1' : '휴지통 · 0' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '새 제목' } });
+  fireEvent.click(screen.getByRole('button', { name: /저장 Ctrl/ }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
+    input: { title: '새 제목', body: '', categoryId: null },
+  }));
+});
+
+// TC-APP-11: 세 가지 이동과 세 가지 확인 선택을 화면 전체에서 확인한다.
+it.each(['메모', '목록', '새 메모'] as const)('%s 이동의 확인 선택을 처리한다', async (destination) => {
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve(saved);
+    if (command === 'get_sidebar') return Promise.resolve(sidebar);
+    if (command === 'get_home') return Promise.resolve(home);
+    if (command === 'list_notes') return Promise.resolve([]);
+    if (command === 'create_note' || command === 'get_note') return Promise.resolve(note);
+    return Promise.resolve();
+  });
+  render(<App />);
+  await screen.findByRole('button', { name: /테스트 메모/ });
+  const begin = () => fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  const move = () => {
+    if (destination === '메모') fireEvent.click(screen.getByRole('button', { name: /테스트 메모/ }));
+    if (destination === '목록') fireEvent.click(screen.getByRole('button', { name: /휴지통/ }));
+    if (destination === '새 메모') begin();
+  };
+  begin();
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '원래 초안' } });
+  move();
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '취소' }));
+  expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('원래 초안');
+  move();
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
+    input: { title: '원래 초안', body: '', categoryId: null },
+  }));
+  if (destination === '새 메모') {
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe(''));
+  } else if (destination === '목록') {
+    expect(await screen.findByText('휴지통이 비어 있습니다')).toBeTruthy();
+  } else {
+    expect(await screen.findByText('첫 줄 둘째 줄')).toBeTruthy();
+  }
+});
+
+// TC-APP-11: 저장 안 함은 각 이동에서 초안을 버리고 저장 명령을 부르지 않는다.
+it.each(['메모', '목록', '새 메모'] as const)('%s 이동에서 초안을 버린다', async (destination) => {
+  render(<App />);
+  await screen.findByRole('button', { name: /테스트 메모/ });
+  const begin = () => fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  begin();
+  fireEvent.change(screen.getByLabelText('제목'), { target: { value: '버릴 초안' } });
+  if (destination === '메모') fireEvent.click(screen.getByRole('button', { name: /테스트 메모/ }));
+  if (destination === '목록') fireEvent.click(screen.getByRole('button', { name: /휴지통/ }));
+  if (destination === '새 메모') begin();
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장 안 함' }));
+  if (destination === '새 메모') {
+    await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe(''));
+  } else if (destination === '목록') {
+    expect(await screen.findByText('휴지통이 비어 있습니다')).toBeTruthy();
+  } else {
+    expect(await screen.findByText('첫 줄 둘째 줄')).toBeTruthy();
+  }
+  expect(vi.mocked(invoke).mock.calls.some(([command]) => command === 'create_note')).toBe(false);
 });

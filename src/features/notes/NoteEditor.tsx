@@ -1,0 +1,95 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { EditorToolbar } from '../../components/EditorToolbar';
+import { MarkdownEditor, type MarkdownEditorHandle } from '../../components/MarkdownEditor';
+import { Button } from '../../components/motion/button/base';
+import { Input } from '../../components/motion/input';
+import type { Draft } from '../../state/useDraft';
+
+type Props = {
+  draft: Draft;
+  isSaving: boolean;
+  confirming?: boolean;
+  error: { field: 'title' | 'body'; message: string } | null;
+  onChange(patch: { title?: string; body?: string }): void;
+  onSave(): void;
+  onCancel(): void;
+};
+
+export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSave, onCancel }: Props) {
+  const title = useRef<HTMLInputElement>(null);
+  const editor = useRef<MarkdownEditorHandle>(null);
+  const bodyError = useRef<HTMLParagraphElement>(null);
+  const lastFocus = useRef<'title' | 'body'>('body');
+  const wasSaving = useRef(false);
+  useLayoutEffect(() => {
+    if (confirming) lastFocus.current = 'body';
+  }, [confirming]);
+  useLayoutEffect(() => {
+    if (wasSaving.current && !isSaving) {
+      if (error?.field === 'title' || lastFocus.current === 'title') title.current?.focus();
+      else editor.current?.view.focus();
+    }
+    wasSaving.current = isSaving;
+  }, [isSaving, error]);
+  useEffect(() => {
+    if (draft.noteId === null) title.current?.focus();
+  }, [draft.noteId]);
+  useEffect(() => {
+    if (error?.field === 'title') title.current?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (error?.field === 'body') bodyError.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
+  return (
+    <article
+      className="max-w-[760px] px-6 pb-6"
+      onFocusCapture={(event) => {
+        if (isSaving || confirming) return;
+        if (event.target === title.current) lastFocus.current = 'title';
+        else if (event.target === editor.current?.view.contentDOM) lastFocus.current = 'body';
+      }}
+    >
+      <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-background">
+        <EditorToolbar editorRef={editor} readOnly={isSaving} />
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" disabled={isSaving} onClick={onCancel}>
+            취소
+          </Button>
+          <Button size="sm" disabled={isSaving} onClick={onSave}>
+            저장 <span>Ctrl+S</span>
+          </Button>
+        </div>
+      </div>
+      <Input
+        ref={title}
+        aria-label="제목"
+        placeholder="제목"
+        value={draft.title}
+        readOnly={isSaving}
+        classNames={{ input: 'text-[22px]' }}
+        error={error?.field === 'title' ? error.message : undefined}
+        reserveErrorLine
+        onChange={(value) => onChange({ title: value })}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            editor.current?.view.focus();
+          }
+        }}
+      />
+      <hr className="my-4 border-border-strong" />
+      <MarkdownEditor
+        ref={editor}
+        initialValue={draft.body}
+        readOnly={isSaving}
+        autoFocus={draft.noteId !== null}
+        onChange={(body) => onChange({ body })}
+      />
+      {error?.field === 'body' ? (
+        <p ref={bodyError} role="alert" className="text-sm text-destructive">
+          {error.message}
+        </p>
+      ) : null}
+    </article>
+  );
+}

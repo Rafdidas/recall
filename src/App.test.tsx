@@ -2,6 +2,9 @@
 import { render, screen, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from './App';
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ onCloseRequested: async () => () => {}, destroy: async () => {} }),
+}));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn((command: string) => {
     if (command === 'get_app_state')

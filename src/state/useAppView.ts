@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getAppState } from '../api/app';
 import { getNote, listNotes } from '../api/notes';
-import type { AppError, AppState, ListRef } from '../api/types';
+import type { AppError, AppState, ListRef, Note } from '../api/types';
 import { createSaveQueue } from './saveQueue';
 
 export type DetailMode = 'empty' | 'view' | 'edit' | 'new' | 'trash';
@@ -16,6 +16,11 @@ export type AppView = {
   selectList(list: ListRef): void;
   openNote(id: number): Promise<void>;
   closeDetail(): void;
+  showNote(note: Note): void;
+  startNew(): void;
+  startEdit(): void;
+  stopEdit(): void;
+  whenStateSaved(): Promise<void>;
 };
 const home: ListRef = { kind: 'home' };
 function sameList(a: ListRef, b: ListRef) {
@@ -148,5 +153,37 @@ export function useAppView(): AppView {
       }));
     }
   }
-  return { ...view, selectList, openNote, closeDetail };
+  function showNote(note: Note) {
+    request.current++;
+    canSave.current = true;
+    client.setQueryData(['note', note.id], note);
+    setView((current) => ({ ...current, ready: true, noteId: note.id, mode: 'view', openFailure: null }));
+  }
+
+  function startNew() {
+    // 늦게 끝나는 이전 조회가 작성 중인 글을 덮지 못하게 한다.
+    request.current++;
+    canSave.current = true;
+    setView((current) => ({ ...current, ready: true, noteId: null, mode: 'new', openFailure: null }));
+  }
+
+  function startEdit() {
+    // 편집 시작 전의 조회 결과는 작성 화면을 바꾸지 못한다.
+    request.current++;
+    setView((current) => current.mode === 'view' && current.noteId !== null
+      ? { ...current, mode: 'edit', openFailure: null } : current);
+  }
+
+  function stopEdit() {
+    setView((current) => current.mode === 'edit' ? { ...current, mode: 'view' }
+      : current.mode === 'new' ? { ...current, mode: 'empty' } : current);
+  }
+
+  async function whenStateSaved() {
+    // 화면 상태 변경의 effect가 큐에 저장을 넣은 뒤 완료를 기다린다.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await queue.whenSaved();
+  }
+
+  return { ...view, selectList, openNote, closeDetail, showNote, startNew, startEdit, stopEdit, whenStateSaved };
 }

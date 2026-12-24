@@ -28,3 +28,23 @@ it('진행 중에는 마지막 값만 기다리고 실패해도 계속 저장한
   expect(warn).toHaveBeenCalledWith('INTERNAL');
   warn.mockRestore();
 });
+
+// TC-APP-12: 마지막 화면 저장이 모두 끝난 뒤 대기가 풀리고 실패해도 끝난다.
+it('대기 중인 저장과 실패가 끝날 때까지 기다린다', async () => {
+  let finish!: () => void;
+  vi.mocked(invoke).mockReset().mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }))
+    .mockRejectedValueOnce({ code: 'INTERNAL' });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const queue = createSaveQueue();
+  queue({ lastList: { kind: 'home' }, lastNoteId: 1 });
+  queue({ lastList: { kind: 'home' }, lastNoteId: 2 });
+  const done = vi.fn();
+  const waiting = queue.whenSaved().then(done);
+  await Promise.resolve();
+  expect(done).not.toHaveBeenCalled();
+  finish();
+  await waiting;
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(done).toHaveBeenCalledOnce();
+  warn.mockRestore();
+});

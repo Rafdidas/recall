@@ -1,11 +1,13 @@
 import { useRef } from 'react';
-import { Star } from 'lucide-react';
+import { Pencil, Star } from 'lucide-react';
 import { useSetFavorite } from '../../api/mutations';
 import type { ListRef, Note } from '../../api/types';
 import { ChipRow } from '../../components/ChipRow';
 import { Tooltip } from '../../components/motion/tooltip';
 
-export function NoteViewHeader({ note, onSelectList }: { note: Note; onSelectList(list: ListRef): void }) {
+export function NoteViewHeader({ note, onSelectList, onEdit }: {
+  note: Note; onSelectList(list: ListRef): void; onEdit?(): void;
+}) {
   const mutation = useSetFavorite();
   const pending = useRef(false);
   const chips = note.categories.length
@@ -28,6 +30,11 @@ export function NoteViewHeader({ note, onSelectList }: { note: Note; onSelectLis
             color={note.isFavorite ? 'var(--accent)' : 'currentColor'} />
         </button>
       </Tooltip>
+      {onEdit ? <Tooltip content="편집">
+        <button type="button" aria-label="편집" onClick={onEdit} className="cursor-pointer p-2">
+          <Pencil size={18} />
+        </button>
+      </Tooltip> : null}
     </div>
   );
 }
