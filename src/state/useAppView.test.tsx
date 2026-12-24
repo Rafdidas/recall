@@ -111,7 +111,8 @@ it('열기 실패를 저장하고 NOT_FOUND에서 관련 조회를 무효화한�
     await result.current.openNote(4);
   });
   expect(result.current.openFailure?.error.code).toBe('NOT_FOUND');
-  expect(invalidate).toHaveBeenCalledTimes(3);
+  expect(invalidate).toHaveBeenCalledTimes(4);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['search'] });
 });
 
 // TC-APP-13: 복원 목록과 메모 상태의 조합을 확인한다.

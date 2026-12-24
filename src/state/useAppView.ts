@@ -138,7 +138,7 @@ export function useAppView(): AppView {
       if (request.current !== seq) return;
       const appError = error as AppError;
       if (appError.code === 'NOT_FOUND') {
-        for (const key of ['sidebar', 'home', 'notes'])
+        for (const key of ['sidebar', 'home', 'notes', 'search'])
           void client.invalidateQueries({ queryKey: [key] });
       }
       setView((current) => ({

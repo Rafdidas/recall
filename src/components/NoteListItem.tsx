@@ -1,4 +1,5 @@
 // 메모 제목과 보조 정보를 선택 가능한 한 행으로 표시한다.
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 
 export function NoteListItem({
@@ -13,7 +14,8 @@ export function NoteListItem({
   /** 우클릭 메뉴가 어느 메모인지 알 수 있게 행에 남긴다. */
   noteId?: number;
   title: string;
-  meta: string;
+  /** 둘째 줄. 검색 결과는 강조한 본문 한 줄을 넘긴다. */
+  meta: ReactNode;
   favorite: boolean;
   favoriteLabel: string;
   current: boolean;
@@ -39,7 +41,7 @@ export function NoteListItem({
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {favorite ? <span role="img" aria-label={favoriteLabel}>★</span> : null}
       </span>
-      <span className="relative text-xs text-muted-foreground">{meta}</span>
+      <span className="relative w-full truncate text-xs text-muted-foreground">{meta}</span>
     </button>
   );
 }
