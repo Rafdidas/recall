@@ -1,0 +1,154 @@
+use crate::db::OpenError;
+use serde::ser::{Serialize, SerializeStruct, Serializer};
+use thiserror::Error;
+
+/// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
+#[derive(Debug, Error)]
+pub enum AppError {
+    #[error("{message}")]
+    Validation {
+        message: String,
+        field: &'static str,
+    },
+    #[error("같은 위치에 같은 이름의 분류가 있습니다")]
+    DuplicateName,
+    #[error("자기 자신이나 하위 분류 밑으로는 옮길 수 없습니다")]
+    InvalidMove,
+    #[error("{0}")]
+    NotFound(String),
+    #[error("{0}")]
+    NoteInTrash(String),
+    #[error("휴지통에 있는 메모만 영구 삭제할 수 있습니다")]
+    NoteNotInTrash,
+    #[error("열 수 없는 주소입니다")]
+    InvalidUrl,
+    #[error("브라우저를 열지 못했습니다")]
+    OpenFailed,
+    #[error("{0}")]
+    ExportFailed(String),
+    #[error("{0}")]
+    Internal(String),
+}
+
+impl Serialize for AppError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let (code, field) = match self {
+            Self::Validation { field, .. } => ("VALIDATION", Some(*field)),
+            Self::DuplicateName => ("DUPLICATE_NAME", None),
+            Self::InvalidMove => ("INVALID_MOVE", None),
+            Self::NotFound(_) => ("NOT_FOUND", None),
+            Self::NoteInTrash(_) => ("NOTE_IN_TRASH", None),
+            Self::NoteNotInTrash => ("NOTE_NOT_IN_TRASH", None),
+            Self::InvalidUrl => ("INVALID_URL", None),
+            Self::OpenFailed => ("OPEN_FAILED", None),
+            Self::ExportFailed(_) => ("EXPORT_FAILED", None),
+            Self::Internal(_) => ("INTERNAL", None),
+        };
+        let mut result = serializer.serialize_struct("AppError", 3)?;
+        result.serialize_field("code", code)?;
+        result.serialize_field("message", &self.to_string())?;
+        result.serialize_field("field", &field)?;
+        result.end()
+    }
+}
+
+// SQLite 오류의 문장에 사용자 데이터가 섞일 수 있어 결과 코드만 보고 문구를 정한다.
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        use rusqlite::ErrorCode;
+        let message = match error.sqlite_error_code() {
+            Some(ErrorCode::DiskFull) => {
+                "저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도해 주세요"
+            }
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
+                "다른 프로그램이 데이터 파일을 쓰고 있습니다. 잠시 뒤 다시 시도해 주세요"
+            }
+            Some(ErrorCode::ReadOnly | ErrorCode::SystemIoFailure | ErrorCode::CannotOpen) => {
+                "데이터 파일을 읽거나 쓸 수 없습니다. 파일 권한과 디스크 상태를 확인해 주세요"
+            }
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
+                "데이터 파일이 손상되었을 수 있습니다. 앱을 닫고 백업을 확인해 주세요"
+            }
+            _ => "문제가 생겼습니다. 다시 시도해 주세요",
+        };
+        Self::Internal(message.into())
+    }
+}
+
+/// 시작 실패의 원인에 맞는 문구를 제공한다.
+pub fn open_error_message(error: &OpenError) -> &'static str {
+    match error {
+        OpenError::CannotOpen => "데이터 파일을 열 수 없습니다. 파일 권한과 디스크 공간을 확인해 주세요",
+        OpenError::TooNew => "더 새로운 버전의 Recall에서 만든 데이터입니다. 최신 버전으로 실행해 주세요",
+        OpenError::BackupFailed => "업데이트 전 백업을 만들지 못했습니다. 디스크 공간을 확인해 주세요. 기존 데이터는 그대로 있습니다",
+        OpenError::MigrationFailed => "데이터 구조를 바꾸지 못했습니다. 기존 데이터는 그대로 있습니다",
+        OpenError::Corrupt => "데이터 파일이 손상되었을 수 있습니다. 파일을 지우지 말고 백업을 확인해 주세요",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 오류를 계약된 모양으로 직렬화하고 SQLite 오류별 문구로 바꾸는지 확인한다.
+    #[test]
+    fn serializes_and_maps_errors() {
+        let v = serde_json::to_value(AppError::Validation {
+            message: "제목을 입력하세요".into(),
+            field: "title",
+        })
+        .unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({"code":"VALIDATION","message":"제목을 입력하세요","field":"title"})
+        );
+        let cases = [
+            (
+                rusqlite::ffi::SQLITE_FULL,
+                "저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_BUSY,
+                "다른 프로그램이 데이터 파일을 쓰고 있습니다. 잠시 뒤 다시 시도해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_LOCKED,
+                "다른 프로그램이 데이터 파일을 쓰고 있습니다. 잠시 뒤 다시 시도해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_READONLY,
+                "데이터 파일을 읽거나 쓸 수 없습니다. 파일 권한과 디스크 상태를 확인해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_IOERR,
+                "데이터 파일을 읽거나 쓸 수 없습니다. 파일 권한과 디스크 상태를 확인해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_CANTOPEN,
+                "데이터 파일을 읽거나 쓸 수 없습니다. 파일 권한과 디스크 상태를 확인해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_CORRUPT,
+                "데이터 파일이 손상되었을 수 있습니다. 앱을 닫고 백업을 확인해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_NOTADB,
+                "데이터 파일이 손상되었을 수 있습니다. 앱을 닫고 백업을 확인해 주세요",
+            ),
+            (
+                rusqlite::ffi::SQLITE_ERROR,
+                "문제가 생겼습니다. 다시 시도해 주세요",
+            ),
+        ];
+        for (code, message) in cases {
+            let e = AppError::from(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                Some("비밀".into()),
+            ));
+            let v = serde_json::to_value(e).unwrap();
+            assert_eq!(v["code"], "INTERNAL");
+            assert_eq!(v["message"], message);
+            assert!(v["field"].is_null());
+        }
+    }
+}

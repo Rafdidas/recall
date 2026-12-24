@@ -1,10 +1,82 @@
+pub mod db;
+pub mod error;
+pub mod logging;
+pub mod services;
+pub mod state;
 mod window;
 
+use std::{
+    path::Path,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-/// 단일 인스턴스와 창 상태를 설정하고 메인 창을 만든다.
+fn show_start_error(app: &tauri::App, title: &str, path: &Path, error: db::OpenError) {
+    let message = format!("{}\n{}", error::open_error_message(&error), path.display());
+    let handle = app.handle().clone();
+    app.dialog()
+        .message(message)
+        .title(title)
+        .kind(MessageDialogKind::Error)
+        .show(move |_| handle.exit(1));
+}
+
+fn create_main_window(app: &tauri::App, title: &str) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .title(title)
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(960.0, 600.0)
+        .center()
+        .on_navigation(|url| window::is_app_url(url, cfg!(debug_assertions)))
+        .build()?;
+    Ok(())
+}
+
+// DB 준비에 실패하면 대화상자가 닫힐 때 종료하도록 하고 창은 만들지 않는다.
+fn prepare_database(app: &tauri::App, title: &str) -> bool {
+    let dir = match app.path().app_data_dir() {
+        Ok(dir) => dir,
+        Err(_) => {
+            show_start_error(
+                app,
+                title,
+                Path::new("recall.db"),
+                db::OpenError::CannotOpen,
+            );
+            return false;
+        }
+    };
+    let path = dir.join("recall.db");
+    if std::fs::create_dir_all(&dir).is_err() {
+        show_start_error(app, title, &path, db::OpenError::CannotOpen);
+        return false;
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis().min(i64::MAX as u128) as i64)
+        .unwrap_or(0);
+    let conn = match db::open(&path, now) {
+        Ok(conn) => conn,
+        Err(error) => {
+            show_start_error(app, title, &path, error);
+            return false;
+        }
+    };
+    if services::home::prune_views(&conn, now).is_err() {
+        tracing::error!("열람 기록 정리 실패");
+    }
+    app.manage(state::AppState {
+        db: Mutex::new(conn),
+        db_path: path,
+    });
+    true
+}
+
+/// 단일 인스턴스와 저장소를 준비한 뒤 창을 만든다.
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -12,6 +84,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let identifier = &app.config().identifier;
             if !window::is_allowed_identifier(identifier, cfg!(debug_assertions)) {
@@ -23,15 +96,20 @@ pub fn run() {
             } else {
                 "Recall"
             };
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title(title)
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(960.0, 600.0)
-                .center()
-                .on_navigation(|url| window::is_app_url(url, cfg!(debug_assertions)))
-                .build()?;
+            if let Ok(dir) = app.path().app_log_dir() {
+                logging::init(&dir);
+            }
+            tracing::info!(version = env!("CARGO_PKG_VERSION"), "앱 시작");
+            if prepare_database(app, title) {
+                create_main_window(app, title)?;
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("앱을 시작할 수 없습니다.");
+    app.run(|_, event| {
+        if let tauri::RunEvent::Exit = event {
+            tracing::info!("앱 종료");
+        }
+    });
 }
