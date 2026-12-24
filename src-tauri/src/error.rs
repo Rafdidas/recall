@@ -2,13 +2,24 @@ use crate::db::OpenError;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 use thiserror::Error;
 
+pub(crate) const TITLE_REQUIRED: &str = "제목을 입력하세요";
+pub(crate) const TITLE_TOO_LONG: &str = "제목은 200자까지 쓸 수 있습니다";
+pub(crate) const BODY_TOO_LONG: &str = "본문이 너무 깁니다. 1MB까지 저장할 수 있습니다";
+pub(crate) const SAVE_NOT_FOUND: &str = "이미 삭제된 메모입니다. 필요한 내용은 복사해 두세요";
+pub(crate) const NOTE_NOT_FOUND: &str = "이미 삭제된 메모입니다";
+pub(crate) const SAVE_IN_TRASH: &str =
+    "휴지통에 있는 메모라 저장할 수 없습니다. 필요한 내용은 복사해 두세요";
+pub(crate) const FAVORITE_IN_TRASH: &str = "휴지통에 있는 메모입니다. 복원한 뒤 다시 시도해 주세요";
+pub(crate) const INTERNAL: &str = "문제가 생겼습니다. 다시 시도해 주세요";
+pub(crate) const CATEGORY_NOT_FOUND: &str = "이미 삭제된 분류입니다";
+
 /// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
 #[derive(Debug, Error)]
 pub enum AppError {
     #[error("{message}")]
     Validation {
         message: String,
-        field: &'static str,
+        field: Option<&'static str>,
     },
     #[error("같은 위치에 같은 이름의 분류가 있습니다")]
     DuplicateName,
@@ -27,13 +38,13 @@ pub enum AppError {
     #[error("{0}")]
     ExportFailed(String),
     #[error("{0}")]
-    Internal(String),
+    Internal(String, Option<i32>),
 }
 
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (code, field) = match self {
-            Self::Validation { field, .. } => ("VALIDATION", Some(*field)),
+            Self::Validation { field, .. } => ("VALIDATION", *field),
             Self::DuplicateName => ("DUPLICATE_NAME", None),
             Self::InvalidMove => ("INVALID_MOVE", None),
             Self::NotFound(_) => ("NOT_FOUND", None),
@@ -42,7 +53,7 @@ impl Serialize for AppError {
             Self::InvalidUrl => ("INVALID_URL", None),
             Self::OpenFailed => ("OPEN_FAILED", None),
             Self::ExportFailed(_) => ("EXPORT_FAILED", None),
-            Self::Internal(_) => ("INTERNAL", None),
+            Self::Internal(..) => ("INTERNAL", None),
         };
         let mut result = serializer.serialize_struct("AppError", 3)?;
         result.serialize_field("code", code)?;
@@ -69,9 +80,12 @@ impl From<rusqlite::Error> for AppError {
             Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
                 "데이터 파일이 손상되었을 수 있습니다. 앱을 닫고 백업을 확인해 주세요"
             }
-            _ => "문제가 생겼습니다. 다시 시도해 주세요",
+            _ => INTERNAL,
         };
-        Self::Internal(message.into())
+        Self::Internal(
+            message.into(),
+            error.sqlite_error().map(|e| e.extended_code),
+        )
     }
 }
 
@@ -95,13 +109,19 @@ mod tests {
     fn serializes_and_maps_errors() {
         let v = serde_json::to_value(AppError::Validation {
             message: "제목을 입력하세요".into(),
-            field: "title",
+            field: Some("title"),
         })
         .unwrap();
         assert_eq!(
             v,
             serde_json::json!({"code":"VALIDATION","message":"제목을 입력하세요","field":"title"})
         );
+        let null_field = serde_json::to_value(AppError::Validation {
+            message: "문제".into(),
+            field: None,
+        })
+        .unwrap();
+        assert!(null_field["field"].is_null());
         let cases = [
             (
                 rusqlite::ffi::SQLITE_FULL,
@@ -145,6 +165,7 @@ mod tests {
                 rusqlite::ffi::Error::new(code),
                 Some("비밀".into()),
             ));
+            assert!(matches!(&e, AppError::Internal(_, Some(value)) if *value == code));
             let v = serde_json::to_value(e).unwrap();
             assert_eq!(v["code"], "INTERNAL");
             assert_eq!(v["message"], message);

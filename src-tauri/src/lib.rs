@@ -1,15 +1,13 @@
+pub mod commands;
 pub mod db;
 pub mod error;
 pub mod logging;
+pub mod models;
 pub mod services;
 pub mod state;
 mod window;
 
-use std::{
-    path::Path,
-    sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{path::Path, sync::Mutex};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
@@ -53,10 +51,7 @@ fn prepare_database(app: &tauri::App, title: &str) -> bool {
         show_start_error(app, title, &path, db::OpenError::CannotOpen);
         return false;
     }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis().min(i64::MAX as u128) as i64)
-        .unwrap_or(0);
+    let now = commands::now_ms();
     let conn = match db::open(&path, now) {
         Ok(conn) => conn,
         Err(error) => {
@@ -77,6 +72,13 @@ fn prepare_database(app: &tauri::App, title: &str) -> bool {
 /// 단일 인스턴스와 저장소를 준비한 뒤 창을 만든다.
 pub fn run() {
     let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            commands::notes::create_note,
+            commands::notes::update_note,
+            commands::notes::get_note,
+            commands::notes::list_notes,
+            commands::notes::set_favorite
+        ])
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();

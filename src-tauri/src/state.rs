@@ -18,11 +18,11 @@ impl AppState {
 mod tests {
     use super::*;
 
-    /// 잠금이 오염된 뒤에도 복구하여 연결을 사용할 수 있는지 확인한다.
+    /// TC-APP-10: 잠금 중 패닉이 나도 복구한 연결로 메모를 저장한다.
     #[test]
     fn poisoned_lock_recovers() {
         let state = std::sync::Arc::new(AppState {
-            db: Mutex::new(Connection::open_in_memory().unwrap()),
+            db: Mutex::new(crate::db::open_in_memory_for_test()),
             db_path: Default::default(),
         });
         let other = state.clone();
@@ -32,5 +32,16 @@ mod tests {
         })
         .join();
         state.lock_db().execute_batch("SELECT 1").unwrap();
+        let note = crate::services::notes::create_note(
+            &mut state.lock_db(),
+            crate::models::CreateNoteInput {
+                title: "제목".into(),
+                body: "본문".into(),
+                category_id: None,
+            },
+            1,
+        )
+        .unwrap();
+        assert_eq!(note.title, "제목");
     }
 }
