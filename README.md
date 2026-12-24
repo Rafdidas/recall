@@ -96,6 +96,7 @@ npm run build:check -- --no-bundle    # 배포 빌드 확인
 ## 문서
 
 - [설계 문서 목차](docs/plans/README.md): 요구사항부터 화면, 명령, DB, 테스트, 운영까지 15개 문서
+- [인수인계](docs/HANDOFF.md): 다른 PC에서 이어서 작업하기, 확인 도구, 남은 일
 - [AGENTS.md](AGENTS.md): 코드 구현 규칙
 - [CLAUDE.md](CLAUDE.md): 설계와 코드 검증 규칙
 

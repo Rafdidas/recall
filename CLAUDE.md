@@ -4,14 +4,16 @@ Claude가 이 저장소에서 일할 때 따르는 규칙이다. 코드 구현 �
 
 ## 프로젝트 한 줄 요약
 
-Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Tauri 2 + React/TypeScript + Rust + SQLite. 우선 플랫폼은 Windows, 첫 사용자는 개발자 본인이다. 현재 범위는 **Phase 1 (Knowledge Foundation)** 이다.
+Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Tauri 2 + React/TypeScript + Rust + SQLite. 우선 플랫폼은 Windows, 첫 사용자는 개발자 본인이다. 현재 범위는 **Phase 1 (Knowledge Foundation)** 이며, 구현은 끝났고(`v0.1.0`) 사용자가 직접 쓰며 다듬는 단계다.
+
+지금 상태, 남은 일, 새 PC 준비, 자주 걸리는 문제는 [docs/HANDOFF.md](docs/HANDOFF.md)에 있다. **새 PC나 새 대화에서 시작하면 먼저 읽고**, 상태가 바뀌면 그 문서의 1절과 8절을 고친다.
 
 ## 역할 분담
 
 | 역할 | 담당 |
 | --- | --- |
 | 설계·기획, Codex용 구현 프롬프트 작성, Codex 워커 실행, 코드 검증 | **Claude** |
-| 코드 구현 | **Codex** 워커 (`gpt-6.1-terra`, effort `medium`. Claude가 Orca로 실행) |
+| 코드 구현 | **Codex** 워커 (`gpt-6.1-terra`, effort `medium`. Claude가 Orca로 실행). Codex 한도가 찼을 때만 Claude Sonnet 워커 |
 | 결정·검수·커밋 | 사용자 |
 
 - Claude는 **제품 코드를 직접 작성하거나 수정하지 않는다.** (`src/`, `src-tauri/`, 설정 파일, 의존성 설치 포함)
@@ -31,6 +33,7 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 - 파일 이름: `plan_YYMMDD_NN_제목.md` (작성 날짜순 정렬). 목차 밖 문서는 `plan_YYMMDD_제목.md`. 세부 규칙은 README 참고.
 - 목차 01~15 순서로 작성한다. 각 문서는 상단에 `상태`, 하단에 `변경 이력`을 둔다.
 - 결정 표기: **확정**(사용자가 결정) / **제안**(Claude 제안, 확인 필요). 사용자가 확인하지 않은 Claude의 판단을 확정으로 적지 않는다.
+- 사용자가 확정한 결정은 관련 설계 문서에 적은 뒤 커밋한다. 대화에만 남기면 다른 PC와 다음 대화에서 알 수 없다.
 - 문서를 고치거나 새로 만들면 README의 목차와 상태도 함께 갱신한다.
 - 설계 문서는 Codex가 그대로 읽고 구현하는 근거다. 모호한 표현 대신 이름, 규칙, 예시를 구체적으로 적는다.
 
@@ -74,11 +77,30 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 ## Codex 워커 실행
 
 - `orchestration` 스킬로 실행한다: `worker-start --agent codex --model gpt-6.1-terra --effort medium`. 다른 모델이나 effort는 사용자가 정한 경우에만 쓴다.
+- **Codex 한도가 찼을 때**(2026-12-24 사용자 결정): 한도가 풀릴 때까지 `--agent claude --model claude-sonnet-5-6 --effort medium`을 쓰고, 풀리면 다음 작업부터 Codex로 돌아간다. 이 워커는 CLAUDE.md도 읽으므로 지시 첫머리에 아래 문단을 넣는다.
+
+  ```text
+  너는 이 작업의 구현 워커다. CLAUDE.md의 「Claude는 제품 코드를 직접 작성하지 않는다」는 너를 부른 쪽의 규칙이고,
+  너는 AGENTS.md의 구현 담당 규칙을 따른다. 하위 에이전트를 부르지 말고, 메모리에 저장하지 않는다.
+  프롬프트에 apply_patch가 나오면 Edit/Write 도구로 읽는다.
+  ```
+
+- 실행 예 (Orca 안의 Bash). 지시 파일은 저장소 밖 임시 폴더에 둔다.
+
+  ```bash
+  "$ORCA_CLI_COMMAND" orchestration worker-start --environment local --worktree current \
+    --agent codex --model gpt-6.1-terra --effort medium --task-title "<작업명>" --spec-file <지시 파일>
+  "$ORCA_CLI_COMMAND" orchestration send --to dispatch:<id> --subject "<제목>" --body-file <파일>   # 수정 지시
+  "$ORCA_CLI_COMMAND" orchestration reply --id <메시지 id> --body "<답>"                            # 질문에 답
+  ```
+
+- 지시에는 읽을 파일과 순서를 적는다. 긴 설계 문서는 필요한 절만 짚어 준다.
+- 워커를 시작하면 완료를 계속 조회하지 말고 턴을 끝낸다. 보고가 오면 이어서 검증한다.
 - 작업은 구현 계획의 순서대로 **한 번에 하나씩** 맡긴다. 앞 작업의 검증과 커밋이 끝난 뒤 다음 작업을 시작한다.
 - 기본 작업 위치는 현재 폴더다. 워커가 일하는 동안 Claude는 워커가 고치는 파일을 건드리지 않는다.
 - 지시에 항상 넣는다: 고칠 수 있는 범위, 문서(`AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`) 수정 금지, 커밋·되돌리기 금지, 실제 식별자 빌드(`npm run tauri build`)와 설치 파일 실행 금지, 설계와 충돌하거나 권한·CSP를 넓혀야 하면 먼저 질문.
 - 워커의 질문은 설계 문서와 사용자의 지시로 답할 수 있으면 Claude가 답하고, 새로운 결정이 필요하면 사용자에게 묻는다.
-- 커밋은 검증 결과를 보고한 뒤 사용자가 한다. 사용자가 요청하면 Claude가 한다.
+- 커밋은 검증 결과를 보고한 뒤 사용자가 한다. 사용자가 요청하면 Claude가 한다(아래 「커밋과 공개 저장소」).
 
 ## 코드 검증
 
@@ -88,7 +110,27 @@ Codex 결과를 검증할 때 확인 순서:
 2. **데이터 안전**: 메모가 사라질 수 있는 경로(트랜잭션 누락, 마이그레이션, 휴지통·분류 삭제 규칙)가 없는가.
 3. **보안**: 외부 전송, raw HTML 렌더링, 허용되지 않은 URL 스킴, 과한 Tauri 권한이 없는가.
 4. **계층 규칙**: AGENTS.md의 `commands → services → db` 규칙을 지키는가.
-5. **테스트**: 업무 규칙에 테스트가 있고 실제로 통과하는가. 가능하면 직접 실행해 확인한다.
+5. **테스트**: 업무 규칙에 테스트가 있고 실제로 통과하는가. 워커의 보고만 믿지 않고 전체 테스트를 직접 실행한다.
 6. **입문자 가독성**: 불필요하게 복잡한 제네릭·수명·매크로가 없는가.
 
+추가로 확인하는 방법:
+
+- **전체 테스트를 여러 번** 실행한다. 워커가 통과했다고 보고했지만 가끔 실패하는 테스트가 있었다.
+- **핵심 규칙의 코드를 일부러 깨서** 테스트가 실패하는지 본다. 실패하지 않으면 그 테스트는 규칙을 지키지 못한다. 확인한 뒤 원래대로 되돌리고 `git diff`로 확인한다.
+- 화면을 바꾼 작업은 `npm run build:check -- --no-bundle`로 빌드해 `tools/app-check`로 **실제 앱을 조작**한다. 사용법은 HANDOFF 7절에 있다.
+
 결과는 심각도순으로 정리하고, 고칠 것이 있으면 **같은 워커에게 수정 지시를 보내고** 다시 검증한다. 설계를 바꿔야 하는 문제는 사용자에게 먼저 묻는다. 검증 기록은 필요하면 `docs/plans/plan_YYMMDD_review_작업명.md`로 남긴다.
+
+## 실제 앱과 데이터 보호
+
+- 사용자의 실제 메모(`%APPDATA%\com.recall.desktop`)를 열거나 고치지 않는다. 확인과 시험은 개발용 데이터(`com.recall.desktop.dev`)로 한다.
+- 사용자가 켜 둔 Recall 창은 닫지 않는다. 그 창 때문에 빌드가 막히면 `CARGO_TARGET_DIR`를 다른 폴더로 정해 빌드한다.
+- 실제로 쓸 파일(`npm run tauri build -- --no-bundle`)은 사용자가 요청할 때만 만들고, 15 · 15.4의 순서를 따른다. 설치 파일은 만들지 않는다(15 · Z-7).
+
+## 커밋과 공개 저장소
+
+이 저장소는 공개다. 커밋하기 전에 확인한다.
+
+1. `git config user.email`이 GitHub noreply 주소인가. PC마다 따로 설정해야 한다(HANDOFF 3.2). 다르면 커밋하지 않는다.
+2. 바뀐 내용에 실제 메모, 비밀번호·토큰, 회사 이름·내부 주소, 개인 이메일, Windows 사용자 이름이 든 경로가 없는가.
+3. 검증을 통과한 작업 하나를 커밋 하나로 남긴다. 태그는 실제로 쓰는 버전에만 붙인다.
