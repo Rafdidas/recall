@@ -1,6 +1,7 @@
 pub mod categories;
 pub mod home;
 pub mod notes;
+pub mod search;
 
 use chrono::{Local, TimeZone};
 use rusqlite::{config::DbConfig, Connection, ErrorCode};

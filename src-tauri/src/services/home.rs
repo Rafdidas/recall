@@ -1,8 +1,6 @@
 use crate::{db, error::AppError, models::Home};
 use rusqlite::Connection;
-#[cfg(test)]
-#[path = "home_tests.rs"]
-mod home_tests;
+
 const THIRTY_DAYS_MS: i64 = 2_592_000_000;
 
 /// 첫 화면에 필요한 목록과 메모 수를 읽는다.
@@ -13,6 +11,7 @@ pub fn get_home(conn: &Connection, now: i64) -> Result<Home, AppError> {
         total_notes: db::home::total_notes(conn)?,
     })
 }
+
 /// 30일보다 오래된 기록만 정리해 경계 시각의 기록은 남긴다.
 pub fn prune_views(conn: &Connection, now: i64) -> Result<usize, AppError> {
     Ok(db::home::delete_before(
@@ -20,6 +19,11 @@ pub fn prune_views(conn: &Connection, now: i64) -> Result<usize, AppError> {
         now.saturating_sub(THIRTY_DAYS_MS),
     )?)
 }
+
+#[cfg(test)]
+#[path = "home_tests.rs"]
+mod home_tests;
+
 #[cfg(test)]
 mod tests {
     /// TC-HOME-05 30일 이전 기록만 지우고 경계 시각의 기록과 메모를 보존한다.

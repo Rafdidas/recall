@@ -1,6 +1,7 @@
 pub mod categories;
 pub mod home;
 pub mod notes;
+pub mod search;
 
 use crate::error::AppError;
 use std::time::{SystemTime, UNIX_EPOCH};

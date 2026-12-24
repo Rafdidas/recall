@@ -83,7 +83,7 @@ pub fn set_deleted_at(conn: &Connection, id: i64, at: Option<i64>) -> rusqlite::
 }
 
 // 목록에 필요한 필드만 구조체로 변환한다.
-fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteSummary> {
+pub(super) fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteSummary> {
     Ok(NoteSummary {
         id: row.get(0)?,
         title: row.get(1)?,

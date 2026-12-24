@@ -1,16 +1,6 @@
+use super::notes::summary;
 use crate::models::NoteSummary;
 use rusqlite::Connection;
-
-// 조회 행을 홈 화면 공통 요약으로 변환한다.
-fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteSummary> {
-    Ok(NoteSummary {
-        id: row.get(0)?,
-        title: row.get(1)?,
-        updated_at: row.get(2)?,
-        deleted_at: row.get(3)?,
-        is_favorite: row.get(4)?,
-    })
-}
 
 /// 휴지통 밖 즐겨찾기를 시각과 ID 역순으로 읽는다.
 pub fn favorites(conn: &Connection) -> rusqlite::Result<Vec<NoteSummary>> {
@@ -34,6 +24,7 @@ pub fn total_notes(conn: &Connection) -> rusqlite::Result<i64> {
         |row| row.get(0),
     )
 }
+
 /// 기준 시각보다 오래된 열람 기록을 지운다.
 pub fn delete_before(conn: &Connection, cutoff: i64) -> rusqlite::Result<usize> {
     conn.execute("DELETE FROM note_view WHERE viewed_at < ?1", [cutoff])

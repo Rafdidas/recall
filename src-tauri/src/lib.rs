@@ -90,7 +90,8 @@ pub fn run() {
             commands::categories::rename_category,
             commands::categories::move_category,
             commands::categories::preview_category_deletion,
-            commands::categories::delete_category
+            commands::categories::delete_category,
+            commands::search::search_notes
         ])
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {

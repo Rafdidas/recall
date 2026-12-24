@@ -1,5 +1,36 @@
 use serde::{Deserialize, Serialize};
 
+/// 검색할 문자열이다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchInput {
+    pub query: String,
+}
+
+/// 일치 부분의 앞뒤 본문이다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Snippet {
+    pub before: String,
+    #[serde(rename = "match")]
+    pub matched: String,
+    pub after: String,
+}
+
+/// 메모와 일치 위치를 함께 전달한다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResultItem {
+    pub note: NoteSummary,
+    pub match_in: String,
+    pub snippet: Option<Snippet>,
+}
+
+/// 검색 결과와 생략된 결과 존재 여부다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SearchResult {
+    pub items: Vec<SearchResultItem>,
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
