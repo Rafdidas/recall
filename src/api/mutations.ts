@@ -96,3 +96,13 @@ export function useRemoveFromCategory() {
     }
   };
 }
+
+// 휴지통 이동과 복원 뒤에 다시 부를 조회다(08 · 8.7).
+export function useInvalidateMoved() {
+  const client = useQueryClient();
+  return (noteId: number) => {
+    for (const key of [['sidebar'], ['home'], ['notes'], ['note', noteId], ['search']]) {
+      void client.invalidateQueries({ queryKey: key });
+    }
+  };
+}

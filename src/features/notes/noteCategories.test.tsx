@@ -137,7 +137,7 @@ it('분류 편집 창과 편집 모드의 규칙', async () => {
 it('분류 목록의 메뉴는 세 항목이고 Shift+F10과 Esc가 행을 기준으로 동작한다', async () => {
   await start();
   const opened = await menu(item('둘째'));
-  expect(items(opened)).toEqual(['열기', '즐겨찾기 해제', '이 분류에서 빼기']);
+  expect(items(opened)).toEqual(['열기', '즐겨찾기 해제', '이 분류에서 빼기', '삭제Delete']);
   expect(item('둘째').hasAttribute('data-menu-open')).toBe(true);
   expect(calls('get_note').filter((call) => JSON.stringify(call[1]).includes('11'))).toHaveLength(0);
   fireEvent.keyDown(opened, { key: 'Escape' });
@@ -148,11 +148,11 @@ it('분류 목록의 메뉴는 세 항목이고 Shift+F10과 Esc가 행을 기�
 });
 
 // 07 · 7.5: 홈에는 「이 분류에서 빼기」가 없다.
-it('홈의 메뉴는 두 항목이다', async () => {
+it('홈의 메뉴는 세 항목이다', async () => {
   lastList = { kind: 'home' };
   await start();
   await within(list()).findByRole('button', { name: /둘째/ });
-  expect(items(await menu(item('둘째')))).toEqual(['열기', '즐겨찾기 해제']);
+  expect(items(await menu(item('둘째')))).toEqual(['열기', '즐겨찾기 해제', '삭제Delete']);
 });
 
 // 07 · 7.5: 「열기」는 저장 확인을 거치고, 즐겨찾기는 반대 값을 보낸다.

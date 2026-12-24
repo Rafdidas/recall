@@ -1,7 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { isDeleteKey } from '../../lib/deleteKey';
+
+// 상세 칸 안이거나 초점이 아무 데도 없을 때의 Delete만 메모를 지운다. 입력 칸에서는 글자를 지운다.
+function deletesDetail(event: KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  if (!isDeleteKey(event) || event.defaultPrevented) return false;
+  if (target.closest?.('input, textarea, [contenteditable="true"]')) return false;
+  if (document.querySelector('[role="menu"], [role="dialog"]')) return false;
+  return target === document.body || Boolean(target.closest?.('section[aria-label="메모 상세"]'));
+}
 
 export function useShortcuts(options: {
   confirming: boolean; dialogOpen?: boolean; editing: boolean; save(): void; create(): void; search?(): void;
+  /** 상세에 보기 모드인 메모가 있을 때 그 메모를 지운다. */
+  remove?(): void;
 }) {
   const latest = useRef(options);
   latest.current = options;
@@ -11,6 +23,12 @@ export function useShortcuts(options: {
     const begin = () => { composing = true; };
     const end = () => { composing = false; };
     const keydown = (event: KeyboardEvent) => {
+      const { remove, confirming, dialogOpen } = latest.current;
+      if (remove && !confirming && !dialogOpen && deletesDetail(event)) {
+        event.preventDefault();
+        remove();
+        return;
+      }
       if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
       const save = event.code === 'KeyS' || event.key.toLowerCase() === 's';
       const create = event.code === 'KeyN' || event.key.toLowerCase() === 'n';

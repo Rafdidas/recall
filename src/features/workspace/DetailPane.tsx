@@ -10,6 +10,7 @@ import { QueryError } from '../../components/QueryError';
 import { useToasts } from '../../state/useToasts';
 import { NoteView } from '../notes/NoteView';
 import { TrashNoteView } from '../trash/TrashNoteView';
+import type { TrashControls } from '../trash/useTrashActions';
 import { NoteEditor } from '../notes/NoteEditor';
 import { Button } from '../../components/motion/button/base';
 
@@ -23,6 +24,8 @@ export function DetailPane({
   onNew,
   onEdit,
   onEditCategories,
+  onTrash,
+  trashControls,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
@@ -33,6 +36,8 @@ export function DetailPane({
   onNew?(): void;
   onEdit?(note: Note): void;
   onEditCategories?(note: Note): void;
+  onTrash?(noteId: number): void;
+  trashControls?: TrashControls;
 }) {
   const query = useNote(noteId);
   const { showError } = useToasts();
@@ -77,10 +82,13 @@ export function DetailPane({
       />
     ) : null;
   return query.data.deletedAt !== null ? (
-    <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError} />
+    <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError}
+      onRestore={() => trashControls?.restore(query.data!.id, true)}
+      onDelete={() => trashControls?.askDelete(query.data!.id, query.data!.title)} />
   ) : (
     <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError}
       onEdit={onEdit ? () => onEdit(query.data!) : undefined}
-      onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined} />
+      onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined}
+      onTrash={onTrash ? () => onTrash(query.data!.id) : undefined} />
   );
 }

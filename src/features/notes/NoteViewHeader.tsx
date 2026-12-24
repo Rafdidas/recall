@@ -1,13 +1,13 @@
 import { useRef } from 'react';
-import { Pencil, Star } from 'lucide-react';
+import { Pencil, Star, Trash2 } from 'lucide-react';
 import { useSetFavorite } from '../../api/mutations';
 import type { ListRef, Note } from '../../api/types';
 import { ChipRow } from '../../components/ChipRow';
 import { Button } from '../../components/motion/button/base';
 import { Tooltip } from '../../components/motion/tooltip';
 
-export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories }: {
-  note: Note; onSelectList(list: ListRef): void; onEdit?(): void; onEditCategories?(): void;
+export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories, onTrash }: {
+  note: Note; onSelectList(list: ListRef): void; onEdit?(): void; onEditCategories?(): void; onTrash?(): void;
 }) {
   const mutation = useSetFavorite();
   const pending = useRef(false);
@@ -40,6 +40,11 @@ export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories }:
         {onEdit ? <Tooltip content="편집">
           <button type="button" aria-label="편집" onClick={onEdit} className="cursor-pointer p-2">
             <Pencil size={18} />
+          </button>
+        </Tooltip> : null}
+        {onTrash ? <Tooltip content="휴지통으로 (Delete)">
+          <button type="button" aria-label="휴지통으로" onClick={onTrash} className="cursor-pointer p-2">
+            <Trash2 size={18} />
           </button>
         </Tooltip> : null}
       </div>

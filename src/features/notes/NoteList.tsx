@@ -14,12 +14,14 @@ export const NoteList = memo(function NoteList({
   selectedId,
   onOpen,
   onRemoved,
+  onTrash,
 }: {
   list: ListRef;
   name: string;
   selectedId: number | null;
   onOpen(id: number): void;
   onRemoved?(noteId: number): void;
+  onTrash(noteId: number): void;
 }) {
   const query = useNotes(list);
   if (!query.data)
@@ -35,6 +37,7 @@ export const NoteList = memo(function NoteList({
       categoryId={list.kind === 'category' ? list.categoryId : null}
       onOpen={onOpen}
       onRemoved={onRemoved}
+      onTrash={onTrash}
     >
       <h1 className="sticky top-0 z-20 flex h-10 shrink-0 items-center border-b border-border bg-background px-4 font-medium">
         {name} · {query.data.length}

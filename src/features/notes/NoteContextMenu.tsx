@@ -1,13 +1,16 @@
-// 메모 목록의 우클릭 메뉴(07 · 7.5): 열기, 즐겨찾기, 이 분류에서 빼기.
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+// 메모 목록의 우클릭 메뉴(07 · 7.5): 열기, 즐겨찾기, 이 분류에서 빼기, 삭제. 행의 Delete 키도 여기서 받는다.
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useRemoveFromCategory, useSetFavorite } from '../../api/mutations';
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from '../../components/motion/context-menu';
 import { MENU_AREA_CLASS, useRowMenu } from '../../components/useRowMenu';
+import { isDeleteKey } from '../../lib/deleteKey';
 
 const ROW = '[data-note-id]';
 
@@ -16,6 +19,7 @@ export function NoteContextMenu({
   categoryId,
   onOpen,
   onRemoved,
+  onTrash,
 }: {
   children: ReactNode;
   /** 분류 목록이면 그 분류. 홈과 미분류는 null이다. */
@@ -23,27 +27,13 @@ export function NoteContextMenu({
   onOpen(id: number): void;
   /** 메모가 지금 분류에서 빠졌거나 이미 지워졌다. */
   onRemoved?(noteId: number): void;
+  onTrash(noteId: number): void;
 }) {
   const menu = useRowMenu(ROW);
   const [target, setTarget] = useState({ id: 0, favorite: false });
   const favorite = useSetFavorite();
   const remove = useRemoveFromCategory();
   const busy = useRef(false);
-  // 목록에서 사라질 수 있는 행의 위치. 사라지면 그 자리의 항목으로 초점을 옮긴다.
-  // 같은 메모가 다른 묶음에 남을 수 있어(홈) ID가 아니라 행 요소를 본다.
-  const leaving = useRef<{ row: HTMLElement; index: number } | null>(null);
-
-  useEffect(() => {
-    const gone = leaving.current;
-    const area = menu.area.current;
-    if (!gone || !area || gone.row.isConnected) return;
-    leaving.current = null;
-    // 사용자가 그 사이 다른 곳으로 갔으면 초점을 빼앗지 않는다.
-    if (document.activeElement !== document.body && document.activeElement !== area) return;
-    const rows = area.querySelectorAll<HTMLElement>(ROW);
-    (rows[Math.min(gone.index, rows.length - 1)] ?? area).focus();
-  });
-
   function contextMenu(event: MouseEvent<HTMLDivElement>) {
     const row = menu.findRow(event.target);
     if (!row) {
@@ -55,16 +45,17 @@ export function NoteContextMenu({
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
-    menu.openFromKeyboard(event);
+    if (menu.openFromKeyboard(event) || !isDeleteKey(event.nativeEvent)) return;
+    const row = menu.findRow(event.target);
+    if (!row) return;
+    event.preventDefault();
+    menu.leave(row);
+    onTrash(Number(row.dataset.noteId));
   }
 
   // 마우스로 누른 것처럼 행에 초점을 두고, 행이 사라질 때를 위해 위치를 기억한다.
   function prepare() {
-    const row = menu.row.current;
-    if (!row) return;
-    row.focus();
-    const rows = Array.from(menu.area.current?.querySelectorAll(ROW) ?? []);
-    leaving.current = { row, index: rows.indexOf(row) };
+    if (menu.row.current) menu.leave(menu.row.current);
   }
 
   function toggleFavorite() {
@@ -91,6 +82,7 @@ export function NoteContextMenu({
         <div
           ref={menu.area}
           tabIndex={-1}
+          data-list-area
           onContextMenu={contextMenu}
           onKeyDown={keyDown}
           className={`flex flex-1 flex-col ${MENU_AREA_CLASS}`}
@@ -115,6 +107,11 @@ export function NoteContextMenu({
             이 분류에서 빼기
           </ContextMenuItem>
         )}
+        <ContextMenuSeparator />
+        <ContextMenuItem tone="destructive" onSelect={() => { prepare(); onTrash(target.id); }}>
+          삭제
+          <ContextMenuShortcut>Delete</ContextMenuShortcut>
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );

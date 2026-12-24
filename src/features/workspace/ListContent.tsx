@@ -3,17 +3,20 @@ import type { ListRef } from '../../api/types';
 import { HomeList } from '../home/HomeList';
 import { NoteList } from '../notes/NoteList';
 import { TrashList } from '../trash/TrashList';
+import type { TrashControls } from '../trash/useTrashActions';
 
-export function ListContent({ list, categoryName, selectedId, onOpen, onNew, onRemoved }: {
+export function ListContent({ list, categoryName, selectedId, onOpen, onNew, onRemoved, onTrash, trashControls }: {
   list: ListRef;
   categoryName: string | null | undefined;
   selectedId: number | null;
   onOpen(id: number): void;
   onNew(): void;
   onRemoved(noteId: number): void;
+  onTrash(noteId: number): void;
+  trashControls: TrashControls;
 }) {
-  if (list.kind === 'home') return <HomeList selectedId={selectedId} onOpen={onOpen} onNew={onNew} />;
-  if (list.kind === 'trash') return <TrashList selectedId={selectedId} onOpen={onOpen} />;
+  if (list.kind === 'home') return <HomeList selectedId={selectedId} onOpen={onOpen} onNew={onNew} onTrash={onTrash} />;
+  if (list.kind === 'trash') return <TrashList selectedId={selectedId} onOpen={onOpen} controls={trashControls} />;
   return (
     <NoteList
       list={list}
@@ -21,6 +24,7 @@ export function ListContent({ list, categoryName, selectedId, onOpen, onNew, onR
       selectedId={selectedId}
       onOpen={onOpen}
       onRemoved={onRemoved}
+      onTrash={onTrash}
     />
   );
 }

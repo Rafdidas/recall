@@ -11,10 +11,11 @@ import { useSearchContext } from './SearchProvider';
 import { isDismissKey } from './searchKeys';
 import { SnippetLine } from './SnippetLine';
 
-export function SearchResults({ currentId, onOpen, children }: {
+export function SearchResults({ currentId, onOpen, onTrash, children }: {
   /** 상세에 보이는 메모. */
   currentId: number | null;
   onOpen(id: number): void;
+  onTrash(noteId: number): void;
   children: ReactNode;
 }) {
   const search = useSearchContext();
@@ -44,17 +45,18 @@ export function SearchResults({ currentId, onOpen, children }: {
         <QueryError message="검색하지 못했습니다" retryLabel="다시 시도" onRetry={search.retry} />
       ) : (
         <ResultList data={shown.data} currentId={selectedId ?? currentId} selectedId={selectedId}
-          onOpen={onOpen} />
+          onOpen={onOpen} onTrash={onTrash} />
       )}
     </div>
   );
 }
 
-function ResultList({ data, currentId, selectedId, onOpen }: {
+function ResultList({ data, currentId, selectedId, onOpen, onTrash }: {
   data: SearchResult & { query: string };
   currentId: number | null;
   selectedId: number | null;
   onOpen(id: number): void;
+  onTrash(noteId: number): void;
 }) {
   const rows = useRef(new Map<number, HTMLDivElement>());
   useEffect(() => {
@@ -62,7 +64,7 @@ function ResultList({ data, currentId, selectedId, onOpen }: {
   }, [selectedId]);
 
   return (
-    <NoteContextMenu categoryId={null} onOpen={onOpen}>
+    <NoteContextMenu categoryId={null} onOpen={onOpen} onTrash={onTrash}>
       <h1 className={'sticky top-0 z-20 flex h-10 shrink-0 items-center border-b border-border '
         + 'bg-background px-4 font-medium'}>
         <span className="min-w-0 truncate">"{data.query}"</span>

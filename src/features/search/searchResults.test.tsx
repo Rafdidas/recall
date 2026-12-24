@@ -113,7 +113,7 @@ it('우클릭 메뉴', async () => {
   fireEvent.contextMenu(row('알파 결과'));
   await wait();
   const menu = screen.getByRole('menu', { name: '메모 메뉴' });
-  expect(within(menu).getAllByRole('menuitem').map((node) => node.textContent)).toEqual(['열기', '즐겨찾기 추가']);
+  expect(within(menu).getAllByRole('menuitem').map((node) => node.textContent)).toEqual(['열기', '즐겨찾기 추가', '삭제Delete']);
   await key('Escape', {}, menu);
   await wait(500);
   expect(box().value).toBe('api');

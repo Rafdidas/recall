@@ -16,6 +16,8 @@ export type AppView = {
   selectList(list: ListRef): void;
   openNote(id: number): Promise<void>;
   closeNote(noteId: number): void;
+  cancelOpen(noteId: number): void;
+  closeTrashed(noteId?: number): void;
   showNote(note: Note): void;
   startNew(): void;
   startEdit(): void;
@@ -33,6 +35,8 @@ export function sameList(a: ListRef, b: ListRef) {
 export function useAppView(): AppView {
   const client = useQueryClient();
   const request = useRef(0);
+  /** 마지막으로 열기를 요청한 메모. 지운 메모의 늦은 응답을 버릴 때 쓴다. */
+  const opening = useRef<{ id: number; seq: number } | null>(null);
   const baseline = useRef<AppState | null>(null);
   const canSave = useRef(false);
   const queue = useRef(createSaveQueue()).current;
@@ -120,8 +124,19 @@ export function useAppView(): AppView {
       ? { ...current, noteId: null, mode: 'empty', openFailure: null }
       : current);
   }
+  // 휴지통 보기(DTL-3)일 때만 비운다. 번호를 주면 그 메모일 때만이다. 보통 메모와 편집기는 그대로 둔다.
+  function closeTrashed(noteId?: number) {
+    setView((current) => current.mode === 'trash' && (noteId === undefined || current.noteId === noteId)
+      ? { ...current, noteId: null, mode: 'empty', openFailure: null }
+      : current);
+  }
+  // 그 메모를 여는 요청이 가장 최근 요청일 때만 버린다. 다른 메모 열기는 그대로 둔다.
+  function cancelOpen(noteId: number) {
+    if (opening.current?.id === noteId && opening.current.seq === request.current) request.current++;
+  }
   async function openNote(id: number) {
     const seq = ++request.current;
+    opening.current = { id, seq };
     canSave.current = true;
     setView((current) => ({ ...current, ready: true, openFailure: null }));
     try {
@@ -189,6 +204,6 @@ export function useAppView(): AppView {
     await queue.whenSaved();
   }
 
-  return { ...view, selectList, openNote, closeNote, showNote, startNew, startEdit, stopEdit,
+  return { ...view, selectList, openNote, closeNote, cancelOpen, closeTrashed, showNote, startNew, startEdit, stopEdit,
     leaveDeletedCategory, whenStateSaved };
 }

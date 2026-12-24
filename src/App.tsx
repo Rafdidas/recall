@@ -26,6 +26,9 @@ import { UnsavedChangesDialog } from './features/workspace/UnsavedChangesDialog'
 import { useShortcuts } from './features/workspace/useShortcuts';
 import { useCloseGuard } from './features/workspace/useCloseGuard';
 import { useNavigation } from './features/workspace/useNavigation';
+import { useTrashActions } from './features/trash/useTrashActions';
+import { PermanentDeleteDialog } from './features/trash/PermanentDeleteDialog';
+import { EmptyTrashDialog } from './features/trash/EmptyTrashDialog';
 import { useDraft } from './state/useDraft';
 import { useToasts } from './state/useToasts';
 import type { ListRef, Note } from './api/types';
@@ -56,10 +59,12 @@ function View() {
   // 메모가 지금 목록에서 빠졌을 때 상세를 비운다(06 · M-5). 쓰던 글이 있으면 그대로 둔다.
   const removeFromDetail = useCallback((noteId: number) => {
     const { view, draft } = latest.current;
-    if (view.noteId !== noteId) return;
-    const status = draft.getStatus();
-    if (status.isDirty || status.isSaving) return;
-    draft.guard(() => {});
+    // 렌더된 noteId는 방금 끝난 열기를 아직 모를 수 있어 보지 않는다. closeNote가 최신 값을 비교한다.
+    if (draft.draft?.noteId === noteId) {
+      const status = draft.getStatus();
+      if (status.isDirty || status.isSaving) return;
+      draft.guard(() => {});
+    }
     view.closeNote(noteId);
   }, []);
   const dialogs = useCategoryDialogs({
@@ -69,17 +74,25 @@ function View() {
     expand,
     onNoteGone: removeFromDetail,
   });
+  const trashCount = sidebar.data?.trashCount ?? 0;
+  const trash = useTrashActions({ view, draft, trashCount, onNoteGone: removeFromDetail });
+  const trashDetail = useCallback((id: number) => trash.trash(id, true), [trash.trash]);
   const latestDialogs = useRef(dialogs);
   latestDialogs.current = dialogs;
-  // 창 닫기의 저장 확인(DLG-1)이 분류 대화상자와 겹치지 않게 먼저 닫는다.
+  const latestTrash = useRef(trash);
+  latestTrash.current = trash;
+  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null;
+  // 창 닫기의 저장 확인(DLG-1)이 분류·휴지통 대화상자와 겹치지 않게 먼저 닫는다.
   const guardClose = useCallback((action: () => void) => {
-    if (latestDialogs.current.isRunning()) return;
+    if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
     latestDialogs.current.close();
+    latestTrash.current.close();
     guard(action);
   }, [guard]);
   const focusSearch = useCallback(() => search.current?.focus(), []);
-  useShortcuts({ confirming: draft.confirming, dialogOpen: dialogs.dialog !== null,
-    editing: draft.draft !== null, save, create, search: focusSearch });
+  useShortcuts({ confirming: draft.confirming, dialogOpen,
+    editing: draft.draft !== null, save, create, search: focusSearch,
+    remove: view.mode === 'view' && view.noteId !== null ? () => trashDetail(view.noteId!) : undefined });
   useCloseGuard(status, guardClose, showError, whenStateSaved);
   const createCategory = useCallback((parentId: number | null) => latestDialogs.current.openCreate(parentId), []);
   const newCategory = useCallback(() => createCategory(null), [createCategory]);
@@ -99,7 +112,7 @@ function View() {
     />
   ) : null, [sidebar.data, selectedCategory, expanded, setExpanded, selectCategory]);
   return (
-    <SearchProvider control={search} blocked={draft.confirming || dialogs.dialog !== null} onOpen={open}
+    <SearchProvider control={search} blocked={draft.confirming || dialogOpen} onOpen={open}
       onSearchingChange={setSearching}>
       <MainLayout
         detailId={view.noteId}
@@ -109,6 +122,14 @@ function View() {
           <>
             <UnsavedChangesDialog open={draft.confirming} title={draft.draft?.title ?? ''} onAnswer={answer} />
             <CategoryDialogs control={dialogs} />
+            {trash.dialog?.kind === 'delete' ? (
+              <PermanentDeleteDialog title={trash.dialog.title} pending={trash.pending}
+                onCancel={trash.close} onConfirm={trash.confirm} />
+            ) : null}
+            {trash.dialog?.kind === 'empty' ? (
+              <EmptyTrashDialog count={trash.dialog.count} pending={trash.pending}
+                onCancel={trash.close} onConfirm={trash.confirm} />
+            ) : null}
           </>
         }
         toast={<ToastHost />}
@@ -139,9 +160,10 @@ function View() {
           >
             {view.ready ? (
               <ListPane>
-                <SearchResults currentId={view.noteId} onOpen={open}>
+                <SearchResults currentId={view.noteId} onOpen={open} onTrash={trash.trash}>
                   <ListContent list={view.list} categoryName={categoryName} selectedId={view.noteId}
-                    onOpen={open} onNew={create} onRemoved={removeFromDetail} />
+                    onOpen={open} onNew={create} onRemoved={removeFromDetail}
+                    onTrash={trash.trash} trashControls={trash.controls} />
                 </SearchResults>
               </ListPane>
             ) : null}
@@ -156,7 +178,8 @@ function View() {
             {view.ready ? (
               <DetailPane noteId={view.noteId} mode={view.mode} draft={draft} failure={view.openFailure}
                 onRetry={open} onSelectList={select} onNew={create} onEdit={edit}
-                onEditCategories={editCategories} />
+                onEditCategories={editCategories} onTrash={trashDetail}
+                trashControls={trash.controls} />
             ) : null}
           </ErrorBoundary>
         }

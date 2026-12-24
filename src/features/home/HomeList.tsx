@@ -13,10 +13,12 @@ export const HomeList = memo(function HomeList({
   selectedId,
   onOpen,
   onNew,
+  onTrash,
 }: {
   selectedId: number | null;
   onOpen(id: number): void;
   onNew?(): void;
+  onTrash(noteId: number): void;
 }) {
   const query = useHome();
   if (!query.data)
@@ -46,7 +48,7 @@ export const HomeList = memo(function HomeList({
     </SharedLayoutBg>
   );
   return (
-    <NoteContextMenu categoryId={null} onOpen={onOpen}>
+    <NoteContextMenu categoryId={null} onOpen={onOpen} onTrash={onTrash}>
       <h1 className="sticky top-0 z-20 flex h-10 shrink-0 items-center border-b border-border bg-background px-4 font-medium">
         홈 · {totalNotes}
       </h1>
