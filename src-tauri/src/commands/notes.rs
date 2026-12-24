@@ -2,8 +2,8 @@ use super::{log_failure, now_ms};
 use crate::{
     error::AppError,
     models::{
-        CreateNoteInput, GetNoteInput, ListNotesInput, Note, NoteSummary, SetFavoriteInput,
-        UpdateNoteInput,
+        CreateNoteInput, GetNoteInput, ListNotesInput, Note, NoteCategoryInput, NoteSummary,
+        SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
     },
     services,
     state::AppState,
@@ -63,6 +63,32 @@ pub fn set_favorite(input: SetFavoriteInput, state: State<'_, AppState>) -> Resu
     let result = services::notes::set_favorite(&mut state.lock_db(), input, now);
     if let Err(error) = &result {
         log_failure("set_favorite", error);
+    }
+    result
+}
+
+/// 메모의 분류 선택을 서비스에 전달한다.
+#[tauri::command(async)]
+pub fn set_note_categories(
+    input: SetNoteCategoriesInput,
+    state: State<'_, AppState>,
+) -> Result<Note, AppError> {
+    let now = now_ms();
+    let result = services::notes::set_note_categories(&mut state.lock_db(), input, now);
+    if let Err(error) = &result {
+        log_failure("set_note_categories", error);
+    }
+    result
+}
+/// 메모의 분류 연결 하나를 제거한다.
+#[tauri::command(async)]
+pub fn remove_note_from_category(
+    input: NoteCategoryInput,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let result = services::notes::remove_note_from_category(&mut state.lock_db(), input);
+    if let Err(error) = &result {
+        log_failure("remove_note_from_category", error);
     }
     result
 }

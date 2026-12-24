@@ -1,12 +1,12 @@
 use crate::{
     db,
     error::{
-        AppError, BODY_TOO_LONG, CATEGORY_NOT_FOUND, FAVORITE_IN_TRASH, INTERNAL, NOTE_NOT_FOUND,
+        AppError, BODY_TOO_LONG, CATEGORY_NOT_FOUND, INTERNAL, NOTE_IN_TRASH, NOTE_NOT_FOUND,
         SAVE_IN_TRASH, SAVE_NOT_FOUND, TITLE_REQUIRED, TITLE_TOO_LONG,
     },
     models::{
-        Category, CategoryPath, CreateNoteInput, GetNoteInput, ListRef, Note, NoteSummary,
-        SetFavoriteInput, UpdateNoteInput,
+        Category, CategoryPath, CreateNoteInput, GetNoteInput, ListRef, Note, NoteCategoryInput,
+        NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
     },
 };
 use rusqlite::Connection;
@@ -36,6 +36,7 @@ fn validate(title: &str, body: &str) -> Result<String, AppError> {
     }
     Ok(title.into())
 }
+
 // 대상의 존재와 휴지통 상태를 트랜잭션 안에서 확인한다.
 fn active_note(conn: &Connection, id: i64, missing: &str, trashed: &str) -> Result<Note, AppError> {
     let note = read_note(conn, id)?.ok_or_else(|| AppError::NotFound(missing.into()))?;
@@ -44,6 +45,7 @@ fn active_note(conn: &Connection, id: i64, missing: &str, trashed: &str) -> Resu
     }
     Ok(note)
 }
+
 /// 메모와 분류 연결, 재조회를 한 트랜잭션으로 묶어 중간 실패 시 모두 취소한다.
 /// 선택한 분류가 저장 전에 삭제되었다면 메모는 미분류로 저장한다.
 pub fn create_note(
@@ -63,6 +65,7 @@ pub fn create_note(
     tx.commit()?;
     Ok(note)
 }
+
 /// 내용이 같으면 쓰기를 생략해 수정 시각과 검색 색인을 유지한다.
 /// 시계가 뒤로 가도 수정 시각이 생성 시각보다 이르지 않게 한다.
 pub fn update_note(
@@ -81,6 +84,7 @@ pub fn update_note(
     tx.commit()?;
     Ok(note)
 }
+
 /// 반복해서 켜도 처음 즐겨찾기한 시각을 보존해 정렬 순서를 유지한다.
 pub fn set_favorite(
     conn: &mut Connection,
@@ -88,7 +92,7 @@ pub fn set_favorite(
     now: i64,
 ) -> Result<(), AppError> {
     let tx = conn.transaction()?;
-    let note = active_note(&tx, input.id, NOTE_NOT_FOUND, FAVORITE_IN_TRASH)?;
+    let note = active_note(&tx, input.id, NOTE_NOT_FOUND, NOTE_IN_TRASH)?;
     if note.is_favorite != input.favorite {
         let at = if input.favorite {
             Some(now.max(note.created_at))
@@ -100,6 +104,7 @@ pub fn set_favorite(
     tx.commit()?;
     Ok(())
 }
+
 /// 메모와 연결된 분류의 이름 경로를 읽어 상세 정보를 만든다.
 pub(crate) fn read_note(conn: &Connection, id: i64) -> rusqlite::Result<Option<Note>> {
     let Some(mut note) = db::notes::find(conn, id)? else {
@@ -183,6 +188,50 @@ pub fn list_notes(conn: &Connection, list: ListRef) -> Result<Vec<NoteSummary>, 
             field: None,
         }),
     }
+}
+
+/// 전체 선택과 기존 연결의 차이만 한 트랜잭션에서 반영한다.
+pub fn set_note_categories(
+    conn: &mut Connection,
+    input: SetNoteCategoriesInput,
+    now: i64,
+) -> Result<Note, AppError> {
+    let desired: HashSet<i64> = input.category_ids.into_iter().collect();
+    let tx = conn.transaction()?;
+    active_note(&tx, input.note_id, NOTE_NOT_FOUND, NOTE_IN_TRASH)?;
+    for id in &desired {
+        if !db::categories::exists(&tx, *id)? {
+            return Err(AppError::NotFound(CATEGORY_NOT_FOUND.into()));
+        }
+    }
+    let current: HashSet<i64> = db::notes::category_ids(&tx, input.note_id)?
+        .into_iter()
+        .collect();
+    for id in current.difference(&desired) {
+        db::notes::unlink_category(&tx, input.note_id, *id)?;
+    }
+    for id in desired.difference(&current) {
+        db::notes::link_category(&tx, input.note_id, *id, now)?;
+    }
+    let note =
+        read_note(&tx, input.note_id)?.ok_or_else(|| AppError::Internal(INTERNAL.into(), None))?;
+    tx.commit()?;
+    Ok(note)
+}
+
+/// 메모와 분류가 존재하고 휴지통 밖일 때 지정 연결만 제거한다.
+pub fn remove_note_from_category(
+    conn: &mut Connection,
+    input: NoteCategoryInput,
+) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    active_note(&tx, input.note_id, NOTE_NOT_FOUND, NOTE_IN_TRASH)?;
+    if !db::categories::exists(&tx, input.category_id)? {
+        return Err(AppError::NotFound(CATEGORY_NOT_FOUND.into()));
+    }
+    db::notes::unlink_category(&tx, input.note_id, input.category_id)?;
+    tx.commit()?;
+    Ok(())
 }
 
 #[cfg(test)]

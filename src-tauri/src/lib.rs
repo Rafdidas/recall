@@ -77,7 +77,15 @@ pub fn run() {
             commands::notes::update_note,
             commands::notes::get_note,
             commands::notes::list_notes,
-            commands::notes::set_favorite
+            commands::notes::set_favorite,
+            commands::notes::set_note_categories,
+            commands::notes::remove_note_from_category,
+            commands::categories::get_sidebar,
+            commands::categories::create_category,
+            commands::categories::rename_category,
+            commands::categories::move_category,
+            commands::categories::preview_category_deletion,
+            commands::categories::delete_category
         ])
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {

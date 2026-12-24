@@ -472,3 +472,152 @@ fn lists_filter_and_sort() {
         serde_json::json!({"code":"VALIDATION","message":"문제가 생겼습니다. 다시 시도해 주세요","field":null})
     );
 }
+
+// TC-CAT-05, TC-CAT-06, TC-CAT-07: 다중 연결, 차이 반영, 한 연결 제거와 미분류를 확인한다.
+#[test]
+fn category_links() {
+    let mut c = crate::db::open_in_memory_for_test();
+    c.execute_batch("INSERT INTO category(id,name,parent_id,created_at,updated_at) VALUES(1,'A',NULL,1,1),(2,'B',1,1,1),(3,'C',NULL,1,1);").unwrap();
+    let n = create(&mut c, "제목", "본문", None, 10).unwrap();
+    let set = |c: &mut Connection, ids: Vec<i64>| {
+        set_note_categories(
+            c,
+            SetNoteCategoriesInput {
+                note_id: n.id,
+                category_ids: ids,
+            },
+            20,
+        )
+    };
+    let note = set(&mut c, vec![1, 2, 2]).unwrap();
+    assert_eq!(note.categories.len(), 2);
+    let sidebar = crate::services::categories::get_sidebar(&c).unwrap();
+    assert_eq!(sidebar.categories[0].note_count, 1);
+    assert_eq!(sidebar.categories[0].children[0].note_count, 1);
+    update(&mut c, n.id, "변경", "본문", 30).unwrap();
+    for id in [1, 2] {
+        assert_eq!(
+            list_notes(&c, ListRef::Category { category_id: id }).unwrap()[0].title,
+            "변경"
+        );
+    }
+    let error = set(&mut c, vec![2, 999]).unwrap_err();
+    assert_eq!(
+        serde_json::to_value(error).unwrap(),
+        serde_json::json!({"code":"NOT_FOUND","message":"이미 삭제된 분류입니다","field":null})
+    );
+    assert_eq!(db::notes::category_ids(&c, n.id).unwrap().len(), 2);
+    set(&mut c, vec![2, 3]).unwrap();
+    assert_eq!(
+        c.query_row(
+            "SELECT created_at FROM note_category WHERE note_id=?1 AND category_id=2",
+            [n.id],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        20
+    );
+    remove_note_from_category(
+        &mut c,
+        NoteCategoryInput {
+            note_id: n.id,
+            category_id: 2,
+        },
+    )
+    .unwrap();
+    assert_eq!(db::notes::category_ids(&c, n.id).unwrap(), vec![3]);
+    remove_note_from_category(
+        &mut c,
+        NoteCategoryInput {
+            note_id: n.id,
+            category_id: 3,
+        },
+    )
+    .unwrap();
+    assert_eq!(list_notes(&c, ListRef::Uncategorized).unwrap()[0].id, n.id);
+}
+// 휴지통 메모는 연결을 보존하고 사이드바 수에서 제외하며 삽입 실패는 해제도 되돌린다.
+#[test]
+fn category_links_trash_counts_and_rollback() {
+    let mut c = crate::db::open_in_memory_for_test();
+    c.execute_batch("INSERT INTO category(id,name,created_at,updated_at) VALUES(1,'A',1,1),(2,'B',1,1); INSERT INTO note(id,title,body,created_at,updated_at,deleted_at) VALUES(1,'T','',1,1,1),(2,'N','',1,1,NULL),(3,'U','',1,1,NULL); INSERT INTO note_category VALUES(1,1,1),(2,1,1);").unwrap();
+    let expected = serde_json::json!({"code":"NOTE_IN_TRASH","message":"휴지통에 있는 메모입니다. 복원한 뒤 다시 시도해 주세요","field":null});
+    assert_eq!(
+        serde_json::to_value(
+            set_note_categories(
+                &mut c,
+                SetNoteCategoriesInput {
+                    note_id: 1,
+                    category_ids: vec![]
+                },
+                2
+            )
+            .unwrap_err()
+        )
+        .unwrap(),
+        expected
+    );
+    assert_eq!(
+        serde_json::to_value(
+            remove_note_from_category(
+                &mut c,
+                NoteCategoryInput {
+                    note_id: 1,
+                    category_id: 1
+                }
+            )
+            .unwrap_err()
+        )
+        .unwrap(),
+        expected
+    );
+    let sidebar = crate::services::categories::get_sidebar(&c).unwrap();
+    assert_eq!(
+        (
+            sidebar.categories[0].note_count,
+            sidebar.uncategorized_count,
+            sidebar.trash_count
+        ),
+        (1, 1, 1)
+    );
+    c.execute_batch("CREATE TRIGGER fail_link BEFORE INSERT ON note_category BEGIN SELECT RAISE(ABORT, 'failure'); END;").unwrap();
+    assert!(set_note_categories(
+        &mut c,
+        SetNoteCategoriesInput {
+            note_id: 2,
+            category_ids: vec![2]
+        },
+        2
+    )
+    .is_err());
+    assert_eq!(db::notes::category_ids(&c, 2).unwrap(), vec![1]);
+    assert_eq!(db::notes::category_ids(&c, 1).unwrap(), vec![1]);
+}
+
+// 하위에만 연결된 메모는 상위 분류 수에 더하지 않는다.
+#[test]
+fn sidebar_counts_only_direct_links() {
+    let mut c = crate::db::open_in_memory_for_test();
+    c.execute_batch("INSERT INTO category(id,name,parent_id,created_at,updated_at) VALUES(1,'A',NULL,1,1),(2,'B',1,1,1); INSERT INTO note(id,title,body,created_at,updated_at) VALUES(1,'N','',1,1); INSERT INTO note_category VALUES(1,2,1);").unwrap();
+    let sidebar = crate::services::categories::get_sidebar(&c).unwrap();
+    assert_eq!(
+        (
+            sidebar.categories[0].note_count,
+            sidebar.categories[0].children[0].note_count
+        ),
+        (0, 1)
+    );
+    let error = remove_note_from_category(
+        &mut c,
+        NoteCategoryInput {
+            note_id: 1,
+            category_id: 999,
+        },
+    )
+    .unwrap_err();
+    assert_eq!(
+        serde_json::to_value(error).unwrap(),
+        serde_json::json!({"code":"NOT_FOUND","message":"이미 삭제된 분류입니다","field":null})
+    );
+    assert_eq!(db::notes::category_ids(&c, 1).unwrap(), vec![2]);
+}

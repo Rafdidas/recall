@@ -1,3 +1,4 @@
+pub mod categories;
 pub mod notes;
 
 use crate::error::AppError;

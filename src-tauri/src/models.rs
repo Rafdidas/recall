@@ -87,10 +87,167 @@ pub struct SetFavoriteInput {
     pub favorite: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryNode {
+    pub id: i64,
+    pub name: String,
+    pub parent_id: Option<i64>,
+    pub note_count: i64,
+    pub children: Vec<CategoryNode>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Sidebar {
+    pub categories: Vec<CategoryNode>,
+    pub uncategorized_count: i64,
+    pub trash_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCategoryInput {
+    pub name: String,
+    pub parent_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameCategoryInput {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveCategoryInput {
+    pub id: i64,
+    pub new_parent_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetNoteCategoriesInput {
+    pub note_id: i64,
+    pub category_ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteCategoryInput {
+    pub note_id: i64,
+    pub category_id: i64,
+}
+
+/// 하위 분류를 올릴 때 충돌을 피하려 바꾸는 이름이다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryRename {
+    pub id: i64,
+    pub from: String,
+    pub to: String,
+}
+
+/// 삭제 확인창에서 보여 줄 영향 범위다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryDeletionPreview {
+    pub name: String,
+    pub child_count: usize,
+    pub descendant_count: usize,
+    pub linked_note_count: i64,
+    pub linked_note_count_with_descendants: i64,
+    pub renames_if_keep_children: Vec<CategoryRename>,
+}
+
+/// 하위 분류를 함께 삭제할지 유지할지 나타낸다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum DeletionMode {
+    WithDescendants,
+    KeepChildren,
+}
+
+/// 미리보기 대상 분류다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryIdInput {
+    pub id: i64,
+}
+
+/// 삭제 대상과 하위 분류 처리 방법이다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteCategoryInput {
+    pub id: i64,
+    pub mode: DeletionMode,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    // 삭제 미리보기와 두 삭제 방식의 JSON 계약을 확인한다.
+    #[test]
+    fn deletion_json_contract() {
+        let preview = CategoryDeletionPreview {
+            name: "A".into(),
+            child_count: 1,
+            descendant_count: 2,
+            linked_note_count: 3,
+            linked_note_count_with_descendants: 4,
+            renames_if_keep_children: vec![CategoryRename {
+                id: 1,
+                from: "A".into(),
+                to: "A (2)".into(),
+            }],
+        };
+        assert_eq!(
+            serde_json::to_value(preview).unwrap(),
+            json!({"name":"A","childCount":1,"descendantCount":2,"linkedNoteCount":3,"linkedNoteCountWithDescendants":4,"renamesIfKeepChildren":[{"id":1,"from":"A","to":"A (2)"}]})
+        );
+        for (mode, value) in [
+            (DeletionMode::WithDescendants, "withDescendants"),
+            (DeletionMode::KeepChildren, "keepChildren"),
+        ] {
+            let input: DeleteCategoryInput =
+                serde_json::from_value(json!({"id":1,"mode":value})).unwrap();
+            assert_eq!(input.mode, mode);
+            assert_eq!(
+                serde_json::to_value(input).unwrap(),
+                json!({"id":1,"mode":value})
+            );
+        }
+        let input: CategoryIdInput = serde_json::from_value(json!({"id":1})).unwrap();
+        assert_eq!(serde_json::to_value(input).unwrap(), json!({"id":1}));
+    }
+    // 분류와 연결 입력이 API의 camelCase 형태를 유지하는지 확인한다.
+    #[test]
+    fn category_json_contract() {
+        let input: MoveCategoryInput =
+            serde_json::from_value(json!({"id":1,"newParentId":null})).unwrap();
+        assert_eq!(
+            serde_json::to_value(input).unwrap(),
+            json!({"id":1,"newParentId":null})
+        );
+        let input: SetNoteCategoriesInput =
+            serde_json::from_value(json!({"noteId":1,"categoryIds":[2]})).unwrap();
+        assert_eq!(
+            serde_json::to_value(input).unwrap(),
+            json!({"noteId":1,"categoryIds":[2]})
+        );
+        let sidebar = Sidebar {
+            categories: vec![],
+            uncategorized_count: 1,
+            trash_count: 2,
+        };
+        assert_eq!(
+            serde_json::to_value(sidebar).unwrap(),
+            json!({"categories":[],"uncategorizedCount":1,"trashCount":2})
+        );
+    }
     #[test]
     fn json_contract() {
         let note = Note {

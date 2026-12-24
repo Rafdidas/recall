@@ -104,3 +104,17 @@ pub fn list_trash(conn: &Connection) -> rusqlite::Result<Vec<NoteSummary>> {
     let rows = stmt.query_map([], summary)?;
     rows.collect()
 }
+
+/// 미분류와 휴지통 메모 수를 계산한다.
+pub fn sidebar_counts(conn: &Connection) -> rusqlite::Result<(i64, i64)> {
+    conn.query_row("SELECT (SELECT COUNT(*) FROM note n WHERE n.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM note_category nc WHERE nc.note_id=n.id)), (SELECT COUNT(*) FROM note WHERE deleted_at IS NOT NULL)", [], |r| Ok((r.get(0)?,r.get(1)?)))
+}
+
+/// 지정한 메모와 분류의 연결 하나를 지운다.
+pub fn unlink_category(conn: &Connection, note_id: i64, category_id: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "DELETE FROM note_category WHERE note_id=?1 AND category_id=?2",
+        rusqlite::params![note_id, category_id],
+    )?;
+    Ok(())
+}

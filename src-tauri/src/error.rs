@@ -9,8 +9,12 @@ pub(crate) const SAVE_NOT_FOUND: &str = "이미 삭제된 메모입니다. 필�
 pub(crate) const NOTE_NOT_FOUND: &str = "이미 삭제된 메모입니다";
 pub(crate) const SAVE_IN_TRASH: &str =
     "휴지통에 있는 메모라 저장할 수 없습니다. 필요한 내용은 복사해 두세요";
-pub(crate) const FAVORITE_IN_TRASH: &str = "휴지통에 있는 메모입니다. 복원한 뒤 다시 시도해 주세요";
+pub(crate) const NOTE_IN_TRASH: &str = "휴지통에 있는 메모입니다. 복원한 뒤 다시 시도해 주세요";
 pub(crate) const INTERNAL: &str = "문제가 생겼습니다. 다시 시도해 주세요";
+pub(crate) const CATEGORY_NAME_REQUIRED: &str = "분류 이름을 입력하세요";
+pub(crate) const CATEGORY_NAME_TOO_LONG: &str = "분류 이름은 50자까지 쓸 수 있습니다";
+pub(crate) const DUPLICATE_NAME: &str = "같은 위치에 같은 이름의 분류가 있습니다";
+pub(crate) const INVALID_MOVE: &str = "자기 자신이나 하위 분류 밑으로는 옮길 수 없습니다";
 pub(crate) const CATEGORY_NOT_FOUND: &str = "이미 삭제된 분류입니다";
 
 /// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
@@ -21,9 +25,9 @@ pub enum AppError {
         message: String,
         field: Option<&'static str>,
     },
-    #[error("같은 위치에 같은 이름의 분류가 있습니다")]
+    #[error("{}", DUPLICATE_NAME)]
     DuplicateName,
-    #[error("자기 자신이나 하위 분류 밑으로는 옮길 수 없습니다")]
+    #[error("{}", INVALID_MOVE)]
     InvalidMove,
     #[error("{0}")]
     NotFound(String),
