@@ -16,3 +16,12 @@ export function formatDate(timestamp: number, now: number, action: '수정' | '�
   }
   return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}. ${action}`;
 }
+
+// 상세 화면은 시각 대신 현지 달력 날짜를 표시한다.
+export function formatDetailDate(timestamp: number, now: number): string {
+  const date = new Date(timestamp);
+  if (date.getFullYear() !== new Date(now).getFullYear()) {
+    return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
+  }
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}

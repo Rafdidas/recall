@@ -7,6 +7,7 @@ type Props = {
   restart?: () => void;
   message: string;
   retryLabel: string;
+  fallback?: ReactNode;
 };
 export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
@@ -22,6 +23,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   }
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
     return (
       <div role="alert" className="flex flex-col items-center gap-2 p-4">
         <span>{this.props.message}</span>

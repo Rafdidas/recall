@@ -1,0 +1,33 @@
+import { useRef } from 'react';
+import { Star } from 'lucide-react';
+import { useSetFavorite } from '../../api/mutations';
+import type { ListRef, Note } from '../../api/types';
+import { ChipRow } from '../../components/ChipRow';
+import { Tooltip } from '../../components/motion/tooltip';
+
+export function NoteViewHeader({ note, onSelectList }: { note: Note; onSelectList(list: ListRef): void }) {
+  const mutation = useSetFavorite();
+  const pending = useRef(false);
+  const chips = note.categories.length
+    ? note.categories.map((category) => ({ id: category.id, label: category.names.join(' › ') }))
+    : [{ id: null, label: '미분류' }];
+  function toggle() {
+    if (pending.current) return;
+    pending.current = true;
+    mutation.mutate({ id: note.id, favorite: !note.isFavorite }, { onSettled: () => { pending.current = false; } });
+  }
+  return (
+    <div className="flex h-12 items-center gap-3">
+      <ChipRow chips={chips} onSelect={(id) => onSelectList(
+        id === null ? { kind: 'uncategorized' } : { kind: 'category', categoryId: id },
+      )} />
+      <Tooltip content="즐겨찾기">
+        <button type="button" aria-label="즐겨찾기" aria-pressed={note.isFavorite}
+          aria-disabled={mutation.isPending} onClick={toggle} className="cursor-pointer p-2">
+          <Star size={18} fill={note.isFavorite ? 'var(--accent)' : 'none'}
+            color={note.isFavorite ? 'var(--accent)' : 'currentColor'} />
+        </button>
+      </Tooltip>
+    </div>
+  );
+}

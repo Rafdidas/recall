@@ -15,6 +15,7 @@ import { ListPane } from './features/workspace/ListPane';
 import { DetailPane } from './features/workspace/DetailPane';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { QueryError } from './components/QueryError';
+import { ToastHost } from './features/workspace/ToastHost';
 
 function View() {
   const view = useAppView();
@@ -37,6 +38,8 @@ function View() {
   ) : null;
   return (
     <MainLayout
+      detailId={view.noteId}
+      toast={<ToastHost />}
       sidebar={
         <ErrorBoundary message="화면을 표시하지 못했습니다" retryLabel="다시 표시">
           {sidebar.data ? (
@@ -81,7 +84,8 @@ function View() {
           resetKey={`${listKey}:${view.noteId}`}
         >
           {view.ready ? (
-            <DetailPane noteId={view.noteId} failure={view.openFailure} onRetry={open} />
+            <DetailPane noteId={view.noteId} failure={view.openFailure} onRetry={open}
+              onSelectList={(list) => { view.selectList(list); view.closeDetail(); }} />
           ) : null}
         </ErrorBoundary>
       }

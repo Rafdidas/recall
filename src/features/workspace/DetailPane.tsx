@@ -1,18 +1,31 @@
 // 선택한 메모의 원문과 열기 오류를 표시한다.
+import { useCallback } from 'react';
 import { useNote } from '../../api/queries';
-import type { AppError } from '../../api/types';
+import { openExternalUrl } from '../../api/app';
+import type { AppError, ListRef } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryError } from '../../components/QueryError';
+import { useToasts } from '../../state/useToasts';
+import { NoteView } from '../notes/NoteView';
+import { TrashNoteView } from '../trash/TrashNoteView';
+
 export function DetailPane({
   noteId,
   failure,
   onRetry,
+  onSelectList,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
   onRetry(id: number): void;
+  onSelectList(list: ListRef): void;
 }) {
   const query = useNote(noteId);
+  const { showError } = useToasts();
+  const openLink = useCallback((url: string) => {
+    void openExternalUrl({ url }).catch((error: AppError) => showError(error.message));
+  }, [showError]);
+  const copyError = useCallback(() => showError('복사하지 못했습니다'), [showError]);
   if (failure)
     return failure.error.code === 'NOT_FOUND' ? (
       <EmptyState>{failure.error.message}</EmptyState>
@@ -32,10 +45,9 @@ export function DetailPane({
         onRetry={() => void query.refetch()}
       />
     ) : null;
-  return (
-    <article className="max-w-[760px] p-6">
-      <h1 className="text-[22px] font-semibold">{query.data.title}</h1>
-      <div className="mt-4 whitespace-pre-wrap text-[15px]">{query.data.body}</div>
-    </article>
+  return query.data.deletedAt !== null ? (
+    <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError} />
+  ) : (
+    <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError} />
   );
 }

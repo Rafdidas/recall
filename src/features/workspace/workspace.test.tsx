@@ -1,5 +1,5 @@
 // 목록 종류, 빈 상태, 열기와 다시 시도를 통합해서 확인한다.
-import { fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import App from '../../App';
@@ -44,7 +44,7 @@ it('홈에서 메모를 열고 사이드바 이동 시 상세를 비운다', asy
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: /테스트 메모/ }));
   expect((await screen.findByText('첫 줄 둘째 줄')).textContent).toBe('첫 줄\n둘째 줄');
-  fireEvent.click(screen.getByRole('button', { name: /미분류/ }));
+  fireEvent.click(within(screen.getByRole('navigation', { name: '목록 선택' })).getByRole('button', { name: /미분류/ }));
   expect(await screen.findByText('모든 메모가 분류되어 있습니다')).toBeTruthy();
   expect(screen.getByText('왼쪽 목록에서 메모를 고르세요')).toBeTruthy();
   expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
@@ -165,4 +165,31 @@ it('열기 실패의 종류에 따라 상세에 오류와 재시도를 보여 �
   await waitFor(() =>
     expect(vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'get_note')).toHaveLength(3),
   );
+});
+
+// F-06: 상세의 링크는 명령으로 한 번 열고 실패를 알린다.
+it('본문 링크 실패를 알림으로 표시한다', async () => {
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve(saved);
+    if (command === 'get_sidebar') return Promise.resolve(sidebar);
+    if (command === 'get_home') return Promise.resolve(home);
+    if (command === 'get_note') return Promise.resolve({ ...note, body: '[링크](https://a.com)' });
+    if (command === 'open_external_url') return Promise.reject({ code: 'OPEN_FAILED', message: '열기 실패' });
+    return Promise.resolve();
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /테스트 메모/ }));
+  fireEvent.click(await screen.findByRole('link', { name: '링크' }));
+  expect(await screen.findByRole('button', { name: '닫기' })).toBeTruthy();
+  expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === 'open_external_url')).toHaveLength(1);
+});
+
+// DTL-1: 분류 칩을 누르면 해당 목록으로 이동하고 상세는 비운다.
+it('상세에서 미분류 칩을 누르면 목록으로 이동한다', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /테스트 메모/ }));
+  const detail = await screen.findByRole('region', { name: '메모 상세' });
+  fireEvent.click(await within(detail).findByRole('button', { name: '미분류' }));
+  expect(await screen.findByText('왼쪽 목록에서 메모를 고르세요')).toBeTruthy();
+  expect(await screen.findByText('모든 메모가 분류되어 있습니다')).toBeTruthy();
 });
