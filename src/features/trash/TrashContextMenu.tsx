@@ -8,6 +8,7 @@ import {
   ContextMenuTrigger,
 } from '../../components/motion/context-menu';
 import { MENU_AREA_CLASS, useRowMenu } from '../../components/useRowMenu';
+import { useRowKeys } from '../../components/useRowKeys';
 
 export function TrashContextMenu({ children, onOpen, onRestore, onDelete }: {
   children: ReactNode;
@@ -16,6 +17,7 @@ export function TrashContextMenu({ children, onOpen, onRestore, onDelete }: {
   onDelete(id: number): void;
 }) {
   const menu = useRowMenu('[data-note-id]');
+  const keys = useRowKeys(menu.area, '[data-note-id]', menu.open);
   const [target, setTarget] = useState(0);
 
   function contextMenu(event: MouseEvent<HTMLDivElement>) {
@@ -32,7 +34,8 @@ export function TrashContextMenu({ children, onOpen, onRestore, onDelete }: {
     <ContextMenu open={menu.open} onOpenChange={menu.change} labels={{ label: '메모 메뉴' }}>
       <ContextMenuTrigger>
         <div ref={menu.area} tabIndex={-1} data-list-area onContextMenu={contextMenu}
-          onKeyDown={menu.openFromKeyboard} className={`flex flex-1 flex-col ${MENU_AREA_CLASS}`}>
+          onFocus={keys.onFocus} className={`flex flex-1 flex-col ${MENU_AREA_CLASS}`}
+          onKeyDown={(event) => { if (!menu.openFromKeyboard(event)) keys.onKeyDown(event); }}>
           {children}
         </div>
       </ContextMenuTrigger>

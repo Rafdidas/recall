@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import type { MarkdownEditorHandle } from './MarkdownEditor';
 import { Button } from './motion/button/base';
 import { Tooltip } from './motion/tooltip';
+import { FOCUS_RING } from './focusRing';
 import { codeBlock, heading2, heading3, link } from '../lib/editorCommands';
 
 type Props = { readOnly: boolean; editorRef: RefObject<MarkdownEditorHandle | null> };
@@ -16,7 +17,7 @@ export function EditorToolbar({ readOnly, editorRef }: Props) {
   return <div role="toolbar" aria-label="본문 서식" className="flex gap-1">
     {commands.map(({ label, description, command }) => (
       <Tooltip key={label} content={description}>
-        <Button variant="outline" size="sm" disabled={readOnly}
+        <Button variant="outline" size="sm" className={FOCUS_RING} disabled={readOnly}
           onMouseDown={(event) => event.preventDefault()} onClick={() => {
             const view = editorRef.current?.view;
             if (view) { command(view); view.focus(); }

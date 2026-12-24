@@ -2,6 +2,7 @@
 import type { KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import { Input } from '../../components/motion/input';
+import { Tooltip } from '../../components/motion/tooltip';
 import { useSearchContext } from './SearchProvider';
 import { isDismissKey } from './searchKeys';
 
@@ -36,17 +37,19 @@ export function SearchBox() {
       onBlur={search.unpick}
       leftIcon={<Search aria-hidden="true" />}
       rightIcon={search.text ? (
-        <button
-          type="button"
-          aria-label="검색어 지우기"
-          onClick={() => {
-            search.input.current?.focus();
-            search.clear();
-          }}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <X aria-hidden="true" />
-        </button>
+        <Tooltip content="검색어 지우기 (Esc)">
+          <button
+            type="button"
+            aria-label="검색어 지우기"
+            onClick={() => {
+              search.input.current?.focus();
+              search.clear();
+            }}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <X aria-hidden="true" />
+          </button>
+        </Tooltip>
       ) : (
         <kbd className="pr-3 text-xs font-normal">Ctrl+K</kbd>
       )}

@@ -27,8 +27,10 @@ import { useShortcuts } from './features/workspace/useShortcuts';
 import { useCloseGuard } from './features/workspace/useCloseGuard';
 import { useNavigation } from './features/workspace/useNavigation';
 import { useTrashActions } from './features/trash/useTrashActions';
-import { PermanentDeleteDialog } from './features/trash/PermanentDeleteDialog';
-import { EmptyTrashDialog } from './features/trash/EmptyTrashDialog';
+import { TrashDialogs } from './features/trash/TrashDialogs';
+import { SettingsDialog } from './features/settings/SettingsDialog';
+import { useSettings } from './features/settings/useSettings';
+import { SidebarFrame } from './features/sidebar/SidebarFrame';
 import { useDraft } from './state/useDraft';
 import { useToasts } from './state/useToasts';
 import type { ListRef, Note } from './api/types';
@@ -43,7 +45,6 @@ function View() {
   const { open, select, create, edit } = useNavigation(view, draft, search);
   const selectCategory = useCallback((id: number) => select({ kind: 'category', categoryId: id }), [select]);
   const save = useCallback(() => { void latest.current.draft.save(); }, []);
-  const status = useCallback(() => latest.current.draft.getStatus(), []);
   const guard = useCallback((action: () => void) => latest.current.draft.guard(action), []);
   const whenStateSaved = useCallback(() => latest.current.view.whenStateSaved(), []);
   const answer = useCallback((choice: 'save' | 'discard' | 'cancel') => {
@@ -81,14 +82,27 @@ function View() {
   latestDialogs.current = dialogs;
   const latestTrash = useRef(trash);
   latestTrash.current = trash;
-  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null;
+  const settings = useSettings();
+  // 다른 대화상자와 동시에 열지 않는다. 늦게 올 분류 삭제 미리보기도 close가 버린다.
+  const showSettings = useCallback(() => {
+    if (latest.current.draft.getStatus().confirming) return;
+    if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
+    latestDialogs.current.close();
+    latestTrash.current.close();
+    settings.show();
+  }, [settings.show]);
+  // 내보내는 중에는 쓰다 만 임시 파일이 남지 않게 앱 창 닫기를 무시한다.
+  const status = useCallback(() => ({ ...latest.current.draft.getStatus(), isBusy: settings.exporting.isRunning() }),
+    [settings.exporting.isRunning]);
+  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null || settings.open;
   // 창 닫기의 저장 확인(DLG-1)이 분류·휴지통 대화상자와 겹치지 않게 먼저 닫는다.
   const guardClose = useCallback((action: () => void) => {
     if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
     latestDialogs.current.close();
     latestTrash.current.close();
+    settings.close();
     guard(action);
-  }, [guard]);
+  }, [guard, settings.close]);
   const focusSearch = useCallback(() => search.current?.focus(), []);
   useShortcuts({ confirming: draft.confirming, dialogOpen,
     editing: draft.draft !== null, save, create, search: focusSearch,
@@ -122,34 +136,34 @@ function View() {
           <>
             <UnsavedChangesDialog open={draft.confirming} title={draft.draft?.title ?? ''} onAnswer={answer} />
             <CategoryDialogs control={dialogs} />
-            {trash.dialog?.kind === 'delete' ? (
-              <PermanentDeleteDialog title={trash.dialog.title} pending={trash.pending}
-                onCancel={trash.close} onConfirm={trash.confirm} />
-            ) : null}
-            {trash.dialog?.kind === 'empty' ? (
-              <EmptyTrashDialog count={trash.dialog.count} pending={trash.pending}
-                onCancel={trash.close} onConfirm={trash.confirm} />
+            <TrashDialogs dialog={trash.dialog} pending={trash.pending}
+              onCancel={trash.close} onConfirm={trash.confirm} />
+            {settings.open ? (
+              <SettingsDialog exportState={settings.exporting.state} onClose={settings.close}
+                onExport={() => void settings.exporting.start()} />
             ) : null}
           </>
         }
         toast={<ToastHost />}
         sidebar={
           <SidebarSelection dimmed={searching}>
-            <ErrorBoundary message="화면을 표시하지 못했습니다" retryLabel="다시 표시">
-              {sidebar.data ? (
-                <CategoryContextMenu selectedId={selectedCategory} onCreate={createCategory}
-                  onRename={renameCategory} onMove={moveCategory} onDelete={deleteCategory}>
-                  <Sidebar data={sidebar.data} list={view.list} tree={tree} onSelect={select}
-                    onNewCategory={newCategory} />
-                </CategoryContextMenu>
-              ) : sidebar.isError ? (
-                <QueryError
-                  message="분류를 불러오지 못했습니다"
-                  retryLabel="다시 시도"
-                  onRetry={() => void sidebar.refetch()}
-                />
-              ) : null}
-            </ErrorBoundary>
+            <SidebarFrame onOpenSettings={showSettings}>
+              <ErrorBoundary message="화면을 표시하지 못했습니다" retryLabel="다시 표시">
+                {sidebar.data ? (
+                  <CategoryContextMenu selectedId={selectedCategory} onCreate={createCategory}
+                    onRename={renameCategory} onMove={moveCategory} onDelete={deleteCategory}>
+                    <Sidebar data={sidebar.data} list={view.list} tree={tree} onSelect={select}
+                      onNewCategory={newCategory} />
+                  </CategoryContextMenu>
+                ) : sidebar.isError ? (
+                  <QueryError
+                    message="분류를 불러오지 못했습니다"
+                    retryLabel="다시 시도"
+                    onRetry={() => void sidebar.refetch()}
+                  />
+                ) : null}
+              </ErrorBoundary>
+            </SidebarFrame>
           </SidebarSelection>
         }
         list={

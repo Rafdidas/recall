@@ -5,6 +5,7 @@ import type { ListRef, Note } from '../../api/types';
 import { ChipRow } from '../../components/ChipRow';
 import { Button } from '../../components/motion/button/base';
 import { Tooltip } from '../../components/motion/tooltip';
+import { FOCUS_RING } from '../../components/focusRing';
 
 export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories, onTrash }: {
   note: Note; onSelectList(list: ListRef): void; onEdit?(): void; onEditCategories?(): void; onTrash?(): void;
@@ -25,25 +26,27 @@ export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories, o
         id === null ? { kind: 'uncategorized' } : { kind: 'category', categoryId: id },
       )} />
       {onEditCategories ? (
-        <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onEditCategories}>
+        <Button size="sm" variant="outline" className={`shrink-0 whitespace-nowrap ${FOCUS_RING}`}
+          onClick={onEditCategories}>
           분류 편집
         </Button>
       ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-3">
         <Tooltip content="즐겨찾기">
           <button type="button" aria-label="즐겨찾기" aria-pressed={note.isFavorite}
-            aria-disabled={mutation.isPending} onClick={toggle} className="cursor-pointer p-2">
+            aria-disabled={mutation.isPending} onClick={toggle} className={`cursor-pointer rounded p-2 ${FOCUS_RING}`}>
             <Star size={18} fill={note.isFavorite ? 'var(--accent)' : 'none'}
               color={note.isFavorite ? 'var(--accent)' : 'currentColor'} />
           </button>
         </Tooltip>
         {onEdit ? <Tooltip content="편집">
-          <button type="button" aria-label="편집" onClick={onEdit} className="cursor-pointer p-2">
+          <button type="button" aria-label="편집" onClick={onEdit} className={`cursor-pointer rounded p-2 ${FOCUS_RING}`}>
             <Pencil size={18} />
           </button>
         </Tooltip> : null}
         {onTrash ? <Tooltip content="휴지통으로 (Delete)">
-          <button type="button" aria-label="휴지통으로" onClick={onTrash} className="cursor-pointer p-2">
+          <button type="button" aria-label="휴지통으로" onClick={onTrash}
+            className={`cursor-pointer rounded p-2 ${FOCUS_RING}`}>
             <Trash2 size={18} />
           </button>
         </Tooltip> : null}

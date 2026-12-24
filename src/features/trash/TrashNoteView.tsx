@@ -1,5 +1,6 @@
 import type { Note } from '../../api/types';
 import { Button } from '../../components/motion/button/base';
+import { FOCUS_RING } from '../../components/focusRing';
 import { formatDetailDate } from '../../lib/formatDate';
 import { NoteBody } from '../notes/NoteBody';
 
@@ -13,10 +14,11 @@ export function TrashNoteView({ note, onOpenLink, onCopyError, onRestore, onDele
           {note.deletedAt !== null && `${formatDetailDate(note.deletedAt, Date.now())} 삭제됨`}
         </span>
         <div className="flex shrink-0 gap-2">
-          <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={onRestore}>
+          <Button size="sm" variant="outline" className={`whitespace-nowrap ${FOCUS_RING}`} onClick={onRestore}>
             복원
           </Button>
-          <Button size="sm" className="whitespace-nowrap bg-destructive text-background hover:bg-destructive/90"
+          <Button size="sm"
+            className={`whitespace-nowrap bg-destructive text-background hover:bg-destructive/90 ${FOCUS_RING}`}
             onClick={onDelete}>
             영구 삭제
           </Button>

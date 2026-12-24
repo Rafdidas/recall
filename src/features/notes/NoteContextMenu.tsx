@@ -1,4 +1,4 @@
-// 메모 목록의 우클릭 메뉴(07 · 7.5): 열기, 즐겨찾기, 이 분류에서 빼기, 삭제. 행의 Delete 키도 여기서 받는다.
+// 메모 목록의 우클릭 메뉴(07 · 7.5): 열기, 즐겨찾기, 이 분류에서 빼기, 삭제. 행의 Delete와 방향 키도 여기서 받는다.
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useRemoveFromCategory, useSetFavorite } from '../../api/mutations';
 import {
@@ -10,6 +10,7 @@ import {
   ContextMenuTrigger,
 } from '../../components/motion/context-menu';
 import { MENU_AREA_CLASS, useRowMenu } from '../../components/useRowMenu';
+import { useRowKeys } from '../../components/useRowKeys';
 import { isDeleteKey } from '../../lib/deleteKey';
 
 const ROW = '[data-note-id]';
@@ -30,6 +31,7 @@ export function NoteContextMenu({
   onTrash(noteId: number): void;
 }) {
   const menu = useRowMenu(ROW);
+  const keys = useRowKeys(menu.area, ROW, menu.open);
   const [target, setTarget] = useState({ id: 0, favorite: false });
   const favorite = useSetFavorite();
   const remove = useRemoveFromCategory();
@@ -45,7 +47,9 @@ export function NoteContextMenu({
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (menu.openFromKeyboard(event) || !isDeleteKey(event.nativeEvent)) return;
+    if (menu.openFromKeyboard(event)) return;
+    keys.onKeyDown(event);
+    if (!isDeleteKey(event.nativeEvent)) return;
     const row = menu.findRow(event.target);
     if (!row) return;
     event.preventDefault();
@@ -85,6 +89,7 @@ export function NoteContextMenu({
           data-list-area
           onContextMenu={contextMenu}
           onKeyDown={keyDown}
+          onFocus={keys.onFocus}
           className={`flex flex-1 flex-col ${MENU_AREA_CLASS}`}
         >
           {children}

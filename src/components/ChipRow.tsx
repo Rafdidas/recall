@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Tooltip } from './motion/tooltip';
+import { FOCUS_RING } from './focusRing';
 
 export type Chip = { id: number | null; label: string };
 
@@ -41,14 +42,13 @@ export function ChipRow({ chips, onSelect }: { chips: Chip[]; onSelect(id: numbe
       {chips.slice(0, visible).map((chip) => (
         <button key={chip.id ?? 'none'} type="button" onClick={() => onSelect(chip.id)}
           className={'min-w-0 shrink cursor-pointer truncate rounded-full border border-border-strong px-2 py-1 '
-            + 'text-xs hover:bg-card focus-visible:outline-2 focus-visible:outline-accent'}>
+            + `text-xs hover:bg-card ${FOCUS_RING}`}>
           {chip.label}
         </button>
       ))}
       {hidden.length > 0 && (
         <Tooltip content={hidden.map((chip) => chip.label).join(', ')}>
-          <button type="button" className={'shrink-0 cursor-pointer rounded px-1 text-xs hover:bg-card '
-            + 'focus-visible:outline-2 focus-visible:outline-accent'}>
+          <button type="button" className={`shrink-0 cursor-pointer rounded px-1 text-xs hover:bg-card ${FOCUS_RING}`}>
             +{hidden.length}
           </button>
         </Tooltip>

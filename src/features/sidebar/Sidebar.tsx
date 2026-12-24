@@ -50,6 +50,7 @@ export const Sidebar = memo(function Sidebar({
           <p className="px-3 text-sm text-muted-foreground">[+]로 첫 분류를 만드세요</p>
         )}
       </div>
+      <hr className="border-border" />
       <SharedLayoutBg>
         <div>
           <NavItem

@@ -7,6 +7,7 @@ import { QueryError } from '../../components/QueryError';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import { formatDate } from '../../lib/formatDate';
 import { NoteContextMenu } from '../notes/NoteContextMenu';
+import { SearchAnnouncer } from './SearchAnnouncer';
 import { useSearchContext } from './SearchProvider';
 import { isDismissKey } from './searchKeys';
 import { SnippetLine } from './SnippetLine';
@@ -29,8 +30,6 @@ export function SearchResults({ currentId, onOpen, onTrash, children }: {
     if (shownQuery !== null && scroller) scroller.scrollTop = 0;
   }, [shownQuery]);
 
-  if (!shown) return children;
-
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
     // 우클릭 메뉴는 화면 밖(body)에 그려지지만 키 사건은 여기로 올라온다.
     if (!event.currentTarget.contains(event.target as Node) || !isDismissKey(event)) return;
@@ -40,14 +39,19 @@ export function SearchResults({ currentId, onOpen, onTrash, children }: {
   }
 
   return (
-    <div ref={area} onKeyDown={keyDown} className="flex flex-1 flex-col">
-      {shown.kind === 'error' ? (
-        <QueryError message="검색하지 못했습니다" retryLabel="다시 시도" onRetry={search.retry} />
-      ) : (
-        <ResultList data={shown.data} currentId={selectedId ?? currentId} selectedId={selectedId}
-          onOpen={onOpen} onTrash={onTrash} />
+    <>
+      <SearchAnnouncer />
+      {!shown ? children : (
+        <div ref={area} onKeyDown={keyDown} className="flex flex-1 flex-col">
+          {shown.kind === 'error' ? (
+            <QueryError message="검색하지 못했습니다" retryLabel="다시 시도" onRetry={search.retry} />
+          ) : (
+            <ResultList data={shown.data} currentId={selectedId ?? currentId} selectedId={selectedId}
+              onOpen={onOpen} onTrash={onTrash} />
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

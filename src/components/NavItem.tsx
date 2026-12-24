@@ -1,6 +1,7 @@
 // 사이드바의 한 항목을 전달받은 내용으로 표시한다.
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { FOCUS_RING } from './focusRing';
 
 export function NavItem({
   label,
@@ -20,7 +21,8 @@ export function NavItem({
       type="button"
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
-      className="relative flex h-8 w-full items-center gap-2 rounded px-3 text-left text-sm text-foreground"
+      className={'relative flex h-8 w-full items-center gap-2 rounded px-3 text-left text-sm text-foreground '
+        + FOCUS_RING}
     >
       {current ? (
         <motion.span

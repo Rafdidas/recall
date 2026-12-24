@@ -1,6 +1,7 @@
 // 메모 제목과 보조 정보를 선택 가능한 한 행으로 표시한다.
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { FOCUS_RING } from './focusRing';
 
 export function NoteListItem({
   noteId,
@@ -28,7 +29,7 @@ export function NoteListItem({
       data-favorite={favorite}
       onClick={onClick}
       aria-current={current ? 'true' : undefined}
-      className="relative flex h-14 w-full flex-col justify-center px-4 text-left"
+      className={`relative flex h-14 w-full scroll-mt-10 flex-col justify-center px-4 text-left ${FOCUS_RING}`}
     >
       {current ? (
         <motion.span

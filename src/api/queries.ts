@@ -2,10 +2,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSidebar } from './categories';
 import { getHome, searchNotes } from './search';
+import { getAppInfo } from './app';
 import { getNote, listNotes } from './notes';
 import type { ListRef } from './types';
 
 export const useSidebar = () => useQuery({ queryKey: ['sidebar'], queryFn: getSidebar });
+
+// 설정 창에서만 읽는다.
+export const useAppInfo = () => useQuery({ queryKey: ['appInfo'], queryFn: getAppInfo });
 
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: getHome });
 

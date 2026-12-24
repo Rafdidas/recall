@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-type CloseState = { isSaving: boolean; confirming: boolean; isDirty: boolean };
+/** isBusy는 끝날 때까지 창을 닫으면 안 되는 작업(내보내기)이 있다는 뜻이다. */
+type CloseState = { isSaving: boolean; confirming: boolean; isDirty: boolean; isBusy?: boolean };
 
 export function useCloseGuard(
   getState: () => CloseState, guard: (action: () => void) => void, showError: (message: string) => void,
@@ -33,7 +34,8 @@ export function useCloseGuard(
             if (timer !== undefined) clearTimeout(timer);
           }
           try {
-            if (latest.current.getState().isDirty) { closing = false; return; }
+            const state = latest.current.getState();
+            if (state.isDirty || state.isBusy) { closing = false; return; }
           } catch {
             // 상태 확인에 실패하더라도 창은 닫을 수 있어야 한다.
           }
@@ -50,7 +52,7 @@ export function useCloseGuard(
         try {
           const state = latest.current.getState();
           if (closing) { event.preventDefault(); return; }
-          if (state.isSaving || state.confirming) { event.preventDefault(); return; }
+          if (state.isSaving || state.confirming || state.isBusy) { event.preventDefault(); return; }
           if (state.isDirty) {
             event.preventDefault();
             prevented = true;

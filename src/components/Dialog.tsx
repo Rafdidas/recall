@@ -1,8 +1,10 @@
 // 모든 대화상자가 함께 쓰는 틀(제목, 너비, 닫기, 초점)을 제공한다.
 import { useEffect, type ReactNode, type RefObject } from 'react';
 import { CenterMorphModal, CenterMorphModalContent } from './motion/center-morph-modal';
+import { Tooltip } from './motion/tooltip';
 
 const SIDEBAR_SELECTION = 'nav [aria-current="page"]';
+const WIDTH_CLASS = { 400: 'max-w-[400px]', 440: 'max-w-[440px]', 480: 'max-w-[480px]' };
 
 // 모달은 첫 렌더 뒤에야 내용을 그린다. 내용 안에 두면 대상이 생긴 다음에 초점을 줄 수 있다.
 // 모달의 focus trap보다 먼저 실행되므로 trap은 초점을 옮기지 않는다.
@@ -25,7 +27,7 @@ export function Dialog({
 }: {
   open: boolean;
   title: string;
-  width: 400 | 440;
+  width: 400 | 440 | 480;
   children: ReactNode;
   onCancel(): void;
   pending?: boolean;
@@ -70,20 +72,22 @@ export function Dialog({
         ariaLabel={title}
         dismissible={outside && !pending}
         showCloseButton={false}
-        className={`relative w-full ${width === 400 ? 'max-w-[400px]' : 'max-w-[440px]'} p-6`}
+        className={`relative w-full ${WIDTH_CLASS[width]} p-6`}
       >
         <h2 className="pr-8 text-lg font-semibold">{title}</h2>
         {children}
-        <button
-          type="button"
-          aria-label="닫기"
-          disabled={pending}
-          onClick={onCancel}
-          className={'absolute right-6 top-6 rounded hover:bg-foreground/10 focus-visible:outline-2 ' +
-            'focus-visible:outline-accent focus-visible:outline-offset-2'}
-        >
-          ×
-        </button>
+        <Tooltip content="닫기 (Esc)">
+          <button
+            type="button"
+            aria-label="닫기"
+            disabled={pending}
+            onClick={onCancel}
+            className={'absolute right-6 top-6 rounded hover:bg-foreground/10 focus-visible:outline-2 ' +
+              'focus-visible:outline-accent focus-visible:outline-offset-2'}
+          >
+            ×
+          </button>
+        </Tooltip>
         {initialFocus && <InitialFocus target={initialFocus} />}
       </CenterMorphModalContent>
     </CenterMorphModal>

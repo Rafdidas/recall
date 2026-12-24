@@ -3,6 +3,7 @@ import { EditorToolbar } from '../../components/EditorToolbar';
 import { MarkdownEditor, type MarkdownEditorHandle } from '../../components/MarkdownEditor';
 import { Button } from '../../components/motion/button/base';
 import { Input } from '../../components/motion/input';
+import { FOCUS_RING } from '../../components/focusRing';
 import type { Draft } from '../../state/useDraft';
 
 type Props = {
@@ -52,10 +53,10 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
       <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-background">
         <EditorToolbar editorRef={editor} readOnly={isSaving} />
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" disabled={isSaving} onClick={onCancel}>
+          <Button size="sm" variant="outline" className={FOCUS_RING} disabled={isSaving} onClick={onCancel}>
             취소
           </Button>
-          <Button size="sm" disabled={isSaving} onClick={onSave}>
+          <Button size="sm" className={FOCUS_RING} disabled={isSaving} onClick={onSave}>
             저장 <span>Ctrl+S</span>
           </Button>
         </div>

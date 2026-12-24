@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '../../components/motion/button/base';
 import { Tooltip } from '../../components/motion/tooltip';
+import { FOCUS_RING } from '../../components/focusRing';
 
 export function TopBar({ onNew, children }: { onNew(): void; children?: ReactNode }) {
   return <div className="flex h-full w-full items-center">
@@ -10,7 +11,7 @@ export function TopBar({ onNew, children }: { onNew(): void; children?: ReactNod
     {children}
     <div className="ml-auto">
       <Tooltip content="새 메모 (Ctrl+N)">
-        <Button size="sm" onClick={onNew}><Plus size={16} />새 메모</Button>
+        <Button size="sm" className={FOCUS_RING} onClick={onNew}><Plus size={16} />새 메모</Button>
       </Tooltip>
     </div>
   </div>;
