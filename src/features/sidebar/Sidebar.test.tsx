@@ -61,7 +61,7 @@ it('빈 분류 안내와 별도 칸을 표시한다', () => {
       detail={<div>상세 자리</div>}
     />,
   );
-  expect(screen.getByText('아직 분류가 없습니다')).toBeTruthy();
+  expect(screen.getByText('[+]로 첫 분류를 만드세요')).toBeTruthy();
   expect(screen.getByText('목록 자리')).toBeTruthy();
   expect(screen.getByText('상세 자리')).toBeTruthy();
 });

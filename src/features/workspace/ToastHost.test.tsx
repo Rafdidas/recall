@@ -5,6 +5,16 @@ import { dismissToast, useToastList, useToasts } from '../../state/useToasts';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+// TST-3: 긴 오류 문구가 닫기 버튼을 줄바꿈하거나 압축하지 않는다.
+it('긴 알림의 닫기 버튼을 한 줄로 유지한다', () => {
+  render(<ToastHost />);
+  act(() => useToasts().showError('긴 오류 안내 문구입니다'));
+  const button = screen.getByRole('button', { name: '닫기' });
+  expect(button.className).toContain('whitespace-nowrap');
+  expect(button.className).toContain('shrink-0');
+  fireEvent.click(button);
+});
+
 // TST-1~3: 유지 시간, 오류 중복과 실행 취소의 단일 실행을 확인한다.
 it('알림 시간과 실행 취소를 처리한다', () => {
   vi.useFakeTimers();

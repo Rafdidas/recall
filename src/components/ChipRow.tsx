@@ -13,6 +13,9 @@ export function ChipRow({ chips, onSelect }: { chips: Chip[]; onSelect(id: numbe
     function update() {
       if (!container.current || !measure.current) return;
       const widths = Array.from(measure.current.children, (child) => child.getBoundingClientRect().width);
+      // 칩이 필요한 만큼만 차지해야 뒤의 버튼이 칩 바로 옆에 온다. 좁으면 줄어들고 접힌다.
+      const total = widths.reduce((sum, width) => sum + width, 8 * Math.max(0, widths.length - 1));
+      container.current.style.maxWidth = `${Math.ceil(total) + 1}px`;
       const available = container.current.clientWidth;
       let used = 0;
       let count = 0;

@@ -2,13 +2,14 @@ import type { ListRef, Note } from '../../api/types';
 import { NoteViewHeader } from './NoteViewHeader';
 import { NoteBody } from './NoteBody';
 
-export function NoteView({ note, onSelectList, onOpenLink, onCopyError, onEdit }: {
+export function NoteView({ note, onSelectList, onOpenLink, onCopyError, onEdit, onEditCategories }: {
   note: Note; onSelectList(list: ListRef): void; onOpenLink(url: string): void; onCopyError(): void;
-  onEdit?(): void;
+  onEdit?(): void; onEditCategories?(): void;
 }) {
   return (
     <article className="max-w-[760px] p-6">
-      <NoteViewHeader note={note} onSelectList={onSelectList} onEdit={onEdit} />
+      <NoteViewHeader note={note} onSelectList={onSelectList} onEdit={onEdit}
+        onEditCategories={onEditCategories} />
       <div onDoubleClick={(event) => {
         if (!(event.target instanceof Element)) return;
         if (event.target.closest('a, button')) return;

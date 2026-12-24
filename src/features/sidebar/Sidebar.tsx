@@ -1,6 +1,7 @@
 // 고정 탐색 항목과 전달받은 분류 트리를 배치한다.
 import { memo, type ReactNode } from 'react';
-import { Home, Inbox, Trash2 } from 'lucide-react';
+import { Home, Inbox, Plus, Trash2 } from 'lucide-react';
+import { Tooltip } from '../../components/motion/tooltip';
 import { NavItem } from '../../components/NavItem';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import type { ListRef, Sidebar as SidebarData } from '../../api/types';
@@ -9,11 +10,13 @@ export const Sidebar = memo(function Sidebar({
   list,
   tree,
   onSelect,
+  onNewCategory,
 }: {
   data: SidebarData;
   list: ListRef;
   tree: ReactNode;
   onSelect(list: ListRef): void;
+  onNewCategory?(): void;
 }) {
   return (
     <nav aria-label="목록 선택" className="space-y-4 p-3">
@@ -28,11 +31,23 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </SharedLayoutBg>
       <div>
-        <h2 className="px-3 pb-2 text-xs text-muted-foreground">분류</h2>
+        <div className="flex items-center justify-between pb-2 pl-3 pr-1">
+          <h2 className="text-xs text-muted-foreground">분류</h2>
+          <Tooltip content="새 분류">
+            <button
+              type="button"
+              aria-label="새 분류"
+              onClick={onNewCategory}
+              className="grid size-6 place-items-center rounded hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <Plus size={14} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </div>
         {data.categories.length ? (
           tree
         ) : (
-          <p className="px-3 text-sm text-muted-foreground">아직 분류가 없습니다</p>
+          <p className="px-3 text-sm text-muted-foreground">[+]로 첫 분류를 만드세요</p>
         )}
       </div>
       <SharedLayoutBg>

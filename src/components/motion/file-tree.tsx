@@ -1,4 +1,4 @@
-// beUI File Tree에서 가져와 수정: 개수, 도움말, 선택 표시와 독립적인 펼침 조작을 추가한다.
+// beUI File Tree에서 가져와 수정: 개수, 도움말, 선택 표시와 독립적인 펼침 조작, 행의 data-value를 추가한다.
 "use client";
 // beui.dev/components/motion/file-tree
 
@@ -391,6 +391,7 @@ export function FileTree({
                 }}
                 type="button"
                 role="treeitem"
+                data-value={row.item.value}
                 aria-level={row.depth + 1}
                 aria-posinset={row.position}
                 aria-setsize={row.setSize}

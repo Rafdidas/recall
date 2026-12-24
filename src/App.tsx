@@ -3,11 +3,14 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from './api/queryClient';
 import { useSidebar } from './api/queries';
-import { useAppView } from './state/useAppView';
+import { sameList, useAppView } from './state/useAppView';
 import { MainLayout } from './layouts/MainLayout';
 import { Sidebar } from './features/sidebar/Sidebar';
 import { CategoryTree } from './features/categories/CategoryTree';
 import { useExpandedCategories } from './features/categories/useExpandedCategories';
+import { useCategoryDialogs } from './features/categories/useCategoryDialogs';
+import { CategoryDialogs } from './features/categories/CategoryDialogs';
+import { CategoryContextMenu } from './features/categories/CategoryContextMenu';
 import { HomeList } from './features/home/HomeList';
 import { NoteList } from './features/notes/NoteList';
 import { TrashList } from './features/trash/TrashList';
@@ -23,10 +26,6 @@ import { useCloseGuard } from './features/workspace/useCloseGuard';
 import { useDraft } from './state/useDraft';
 import { useToasts } from './state/useToasts';
 import type { ListRef, Note } from './api/types';
-
-function sameList(a: ListRef, b: ListRef) {
-  return a.kind === b.kind && (a.kind !== 'category' || (b.kind === 'category' && a.categoryId === b.categoryId));
-}
 
 function View() {
   const view = useAppView();
@@ -63,12 +62,43 @@ function View() {
       document.querySelector<HTMLElement>('.cm-content')?.focus();
     }, 0);
   }, []);
-  useShortcuts({ confirming: draft.confirming, editing: draft.draft !== null, save, create });
-  useCloseGuard(status, guard, showError, whenStateSaved);
   const sidebar = useSidebar();
   const selectedCategory = view.list.kind === 'category' ? view.list.categoryId : null;
-  const { expanded, setExpanded, categoryName } =
+  const { expanded, setExpanded, expand, categoryName } =
     useExpandedCategories(sidebar.data?.categories, selectedCategory);
+  // 메모가 지금 목록에서 빠졌을 때 상세를 비운다(06 · M-5). 쓰던 글이 있으면 그대로 둔다.
+  const removeFromDetail = useCallback((noteId: number) => {
+    const { view, draft } = latest.current;
+    if (view.noteId !== noteId) return;
+    const status = draft.getStatus();
+    if (status.isDirty || status.isSaving) return;
+    draft.guard(() => {});
+    view.closeNote(noteId);
+  }, []);
+  const dialogs = useCategoryDialogs({
+    categories: sidebar.data?.categories ?? [],
+    view,
+    draft,
+    expand,
+    onNoteGone: removeFromDetail,
+  });
+  const latestDialogs = useRef(dialogs);
+  latestDialogs.current = dialogs;
+  // 창 닫기의 저장 확인(DLG-1)이 분류 대화상자와 겹치지 않게 먼저 닫는다.
+  const guardClose = useCallback((action: () => void) => {
+    if (latestDialogs.current.isRunning()) return;
+    latestDialogs.current.close();
+    guard(action);
+  }, [guard]);
+  useShortcuts({ confirming: draft.confirming, dialogOpen: dialogs.dialog !== null,
+    editing: draft.draft !== null, save, create });
+  useCloseGuard(status, guardClose, showError, whenStateSaved);
+  const createCategory = useCallback((parentId: number | null) => latestDialogs.current.openCreate(parentId), []);
+  const newCategory = useCallback(() => createCategory(null), [createCategory]);
+  const renameCategory = useCallback((id: number) => latestDialogs.current.openRename(id), []);
+  const moveCategory = useCallback((id: number) => latestDialogs.current.openMove(id), []);
+  const deleteCategory = useCallback((id: number) => { void latestDialogs.current.openDelete(id); }, []);
+  const editCategories = useCallback((note: Note) => latestDialogs.current.openAssign(note), []);
   const listKey = JSON.stringify(view.list);
   const tree = useMemo(() => sidebar.data ? (
     <CategoryTree
@@ -84,12 +114,21 @@ function View() {
       detailId={view.noteId}
       detailMode={view.mode}
       topBar={<TopBar onNew={create} />}
-      dialog={<UnsavedChangesDialog open={draft.confirming} title={draft.draft?.title ?? ''} onAnswer={answer} />}
+      dialog={
+        <>
+          <UnsavedChangesDialog open={draft.confirming} title={draft.draft?.title ?? ''} onAnswer={answer} />
+          <CategoryDialogs control={dialogs} />
+        </>
+      }
       toast={<ToastHost />}
       sidebar={
         <ErrorBoundary message="화면을 표시하지 못했습니다" retryLabel="다시 표시">
           {sidebar.data ? (
-            <Sidebar data={sidebar.data} list={view.list} tree={tree} onSelect={select} />
+            <CategoryContextMenu selectedId={selectedCategory} onCreate={createCategory}
+              onRename={renameCategory} onMove={moveCategory} onDelete={deleteCategory}>
+              <Sidebar data={sidebar.data} list={view.list} tree={tree} onSelect={select}
+                onNewCategory={newCategory} />
+            </CategoryContextMenu>
           ) : sidebar.isError ? (
             <QueryError
               message="분류를 불러오지 못했습니다"
@@ -117,6 +156,7 @@ function View() {
                   name={view.list.kind === 'category' ? (categoryName ?? '분류') : '미분류'}
                   selectedId={view.noteId}
                   onOpen={open}
+                  onRemoved={removeFromDetail}
                 />
               )}
             </ListPane>
@@ -131,7 +171,8 @@ function View() {
         >
           {view.ready ? (
             <DetailPane noteId={view.noteId} mode={view.mode} draft={draft} failure={view.openFailure}
-              onRetry={open} onSelectList={select} onNew={create} onEdit={edit} />
+              onRetry={open} onSelectList={select} onNew={create} onEdit={edit}
+              onEditCategories={editCategories} />
           ) : null}
         </ErrorBoundary>
       }

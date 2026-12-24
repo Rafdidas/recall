@@ -2,6 +2,7 @@
 import { motion } from 'motion/react';
 
 export function NoteListItem({
+  noteId,
   title,
   meta,
   favorite,
@@ -9,6 +10,8 @@ export function NoteListItem({
   current,
   onClick,
 }: {
+  /** 우클릭 메뉴가 어느 메모인지 알 수 있게 행에 남긴다. */
+  noteId?: number;
   title: string;
   meta: string;
   favorite: boolean;
@@ -19,6 +22,8 @@ export function NoteListItem({
   return (
     <button
       type="button"
+      data-note-id={noteId}
+      data-favorite={favorite}
       onClick={onClick}
       aria-current={current ? 'true' : undefined}
       className="relative flex h-14 w-full flex-col justify-center px-4 text-left"

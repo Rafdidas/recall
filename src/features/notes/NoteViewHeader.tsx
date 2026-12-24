@@ -3,10 +3,11 @@ import { Pencil, Star } from 'lucide-react';
 import { useSetFavorite } from '../../api/mutations';
 import type { ListRef, Note } from '../../api/types';
 import { ChipRow } from '../../components/ChipRow';
+import { Button } from '../../components/motion/button/base';
 import { Tooltip } from '../../components/motion/tooltip';
 
-export function NoteViewHeader({ note, onSelectList, onEdit }: {
-  note: Note; onSelectList(list: ListRef): void; onEdit?(): void;
+export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories }: {
+  note: Note; onSelectList(list: ListRef): void; onEdit?(): void; onEditCategories?(): void;
 }) {
   const mutation = useSetFavorite();
   const pending = useRef(false);
@@ -23,18 +24,25 @@ export function NoteViewHeader({ note, onSelectList, onEdit }: {
       <ChipRow chips={chips} onSelect={(id) => onSelectList(
         id === null ? { kind: 'uncategorized' } : { kind: 'category', categoryId: id },
       )} />
-      <Tooltip content="즐겨찾기">
-        <button type="button" aria-label="즐겨찾기" aria-pressed={note.isFavorite}
-          aria-disabled={mutation.isPending} onClick={toggle} className="cursor-pointer p-2">
-          <Star size={18} fill={note.isFavorite ? 'var(--accent)' : 'none'}
-            color={note.isFavorite ? 'var(--accent)' : 'currentColor'} />
-        </button>
-      </Tooltip>
-      {onEdit ? <Tooltip content="편집">
-        <button type="button" aria-label="편집" onClick={onEdit} className="cursor-pointer p-2">
-          <Pencil size={18} />
-        </button>
-      </Tooltip> : null}
+      {onEditCategories ? (
+        <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onEditCategories}>
+          분류 편집
+        </Button>
+      ) : null}
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <Tooltip content="즐겨찾기">
+          <button type="button" aria-label="즐겨찾기" aria-pressed={note.isFavorite}
+            aria-disabled={mutation.isPending} onClick={toggle} className="cursor-pointer p-2">
+            <Star size={18} fill={note.isFavorite ? 'var(--accent)' : 'none'}
+              color={note.isFavorite ? 'var(--accent)' : 'currentColor'} />
+          </button>
+        </Tooltip>
+        {onEdit ? <Tooltip content="편집">
+          <button type="button" aria-label="편집" onClick={onEdit} className="cursor-pointer p-2">
+            <Pencil size={18} />
+          </button>
+        </Tooltip> : null}
+      </div>
     </div>
   );
 }

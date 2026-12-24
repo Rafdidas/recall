@@ -7,16 +7,19 @@ import { QueryError } from '../../components/QueryError';
 import { SharedLayoutBg } from '../../components/motion/shared-layout-bg';
 import { formatDate } from '../../lib/formatDate';
 import { memo } from 'react';
+import { NoteContextMenu } from './NoteContextMenu';
 export const NoteList = memo(function NoteList({
   list,
   name,
   selectedId,
   onOpen,
+  onRemoved,
 }: {
   list: ListRef;
   name: string;
   selectedId: number | null;
   onOpen(id: number): void;
+  onRemoved?(noteId: number): void;
 }) {
   const query = useNotes(list);
   if (!query.data)
@@ -28,7 +31,11 @@ export const NoteList = memo(function NoteList({
       />
     ) : null;
   return (
-    <>
+    <NoteContextMenu
+      categoryId={list.kind === 'category' ? list.categoryId : null}
+      onOpen={onOpen}
+      onRemoved={onRemoved}
+    >
       <h1 className="sticky top-0 z-20 flex h-10 shrink-0 items-center border-b border-border bg-background px-4 font-medium">
         {name} · {query.data.length}
       </h1>
@@ -43,6 +50,7 @@ export const NoteList = memo(function NoteList({
           {query.data.map((note) => (
             <div key={note.id}>
               <NoteListItem
+                noteId={note.id}
                 title={note.title}
                 favoriteLabel="즐겨찾기"
                 meta={formatDate(note.updatedAt, Date.now(), '수정')}
@@ -54,6 +62,6 @@ export const NoteList = memo(function NoteList({
           ))}
         </SharedLayoutBg>
       )}
-    </>
+    </NoteContextMenu>
   );
 });

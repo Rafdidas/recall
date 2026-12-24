@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 export function useShortcuts(options: {
-  confirming: boolean; editing: boolean; save(): void; create(): void;
+  confirming: boolean; dialogOpen?: boolean; editing: boolean; save(): void; create(): void;
 }) {
   const latest = useRef(options);
   latest.current = options;
@@ -16,7 +16,7 @@ export function useShortcuts(options: {
       const create = event.code === 'KeyN' || event.key.toLowerCase() === 'n';
       if (!save && !create) return;
       event.preventDefault();
-      if (event.repeat || latest.current.confirming) return;
+      if (event.repeat || latest.current.confirming || latest.current.dialogOpen) return;
       if (create) { latest.current.create(); return; }
       if (!latest.current.editing) return;
       if (event.isComposing || composing) {

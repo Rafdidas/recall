@@ -15,15 +15,16 @@ export type AppView = {
   openFailure: { id: number; error: AppError } | null;
   selectList(list: ListRef): void;
   openNote(id: number): Promise<void>;
-  closeDetail(): void;
+  closeNote(noteId: number): void;
   showNote(note: Note): void;
   startNew(): void;
   startEdit(): void;
   stopEdit(): void;
+  leaveDeletedCategory(keepDetail: boolean): void;
   whenStateSaved(): Promise<void>;
 };
 const home: ListRef = { kind: 'home' };
-function sameList(a: ListRef, b: ListRef) {
+export function sameList(a: ListRef, b: ListRef) {
   return (
     a.kind === b.kind &&
     (a.kind !== 'category' || (b.kind === 'category' && a.categoryId === b.categoryId))
@@ -113,16 +114,11 @@ export function useAppView(): AppView {
     canSave.current = true;
     setView({ ready: true, list, noteId: null, mode: 'empty', openFailure: null });
   }
-  function closeDetail() {
-    request.current++;
-    canSave.current = true;
-    setView((current) => ({
-      ...current,
-      ready: true,
-      noteId: null,
-      mode: 'empty',
-      openFailure: null,
-    }));
+  // 그 메모가 상세에 있을 때만 비운다. 진행 중인 다른 메모 열기는 취소하지 않는다.
+  function closeNote(noteId: number) {
+    setView((current) => current.noteId === noteId
+      ? { ...current, noteId: null, mode: 'empty', openFailure: null }
+      : current);
   }
   async function openNote(id: number) {
     const seq = ++request.current;
@@ -179,11 +175,20 @@ export function useAppView(): AppView {
       : current.mode === 'new' ? { ...current, mode: 'empty' } : current);
   }
 
+  function leaveDeletedCategory(keepDetail: boolean) {
+    request.current++;
+    canSave.current = true;
+    setView((current) => keepDetail
+      ? { ...current, list: home, ready: true }
+      : { ...current, list: home, ready: true, noteId: null, mode: 'empty', openFailure: null });
+  }
+
   async function whenStateSaved() {
     // 화면 상태 변경의 effect가 큐에 저장을 넣은 뒤 완료를 기다린다.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     await queue.whenSaved();
   }
 
-  return { ...view, selectList, openNote, closeDetail, showNote, startNew, startEdit, stopEdit, whenStateSaved };
+  return { ...view, selectList, openNote, closeNote, showNote, startNew, startEdit, stopEdit,
+    leaveDeletedCategory, whenStateSaved };
 }

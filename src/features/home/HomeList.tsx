@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/formatDate';
 import type { NoteSummary } from '../../api/types';
 import { memo } from 'react';
 import { Button } from '../../components/motion/button/base';
+import { NoteContextMenu } from '../notes/NoteContextMenu';
 export const HomeList = memo(function HomeList({
   selectedId,
   onOpen,
@@ -32,6 +33,7 @@ export const HomeList = memo(function HomeList({
       {notes.map((note) => (
         <div key={note.id}>
           <NoteListItem
+            noteId={note.id}
             title={note.title}
             favoriteLabel="즐겨찾기"
             meta={formatDate(note.updatedAt, Date.now(), '수정')}
@@ -44,7 +46,7 @@ export const HomeList = memo(function HomeList({
     </SharedLayoutBg>
   );
   return (
-    <>
+    <NoteContextMenu categoryId={null} onOpen={onOpen}>
       <h1 className="sticky top-0 z-20 flex h-10 shrink-0 items-center border-b border-border bg-background px-4 font-medium">
         홈 · {totalNotes}
       </h1>
@@ -69,6 +71,6 @@ export const HomeList = memo(function HomeList({
           ) : null}
         </>
       )}
-    </>
+    </NoteContextMenu>
   );
 });

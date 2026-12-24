@@ -22,6 +22,7 @@ export function DetailPane({
   draft,
   onNew,
   onEdit,
+  onEditCategories,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
@@ -31,6 +32,7 @@ export function DetailPane({
   draft?: DraftControl;
   onNew?(): void;
   onEdit?(note: Note): void;
+  onEditCategories?(note: Note): void;
 }) {
   const query = useNote(noteId);
   const { showError } = useToasts();
@@ -78,6 +80,7 @@ export function DetailPane({
     <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError} />
   ) : (
     <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError}
-      onEdit={onEdit ? () => onEdit(query.data!) : undefined} />
+      onEdit={onEdit ? () => onEdit(query.data!) : undefined}
+      onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined} />
   );
 }

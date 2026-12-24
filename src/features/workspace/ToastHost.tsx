@@ -29,14 +29,14 @@ export function ToastHost() {
             <div><div>{item.message}</div>{item.detail && <div>{item.detail}</div>}</div>
             {item.kind === 'undo' && (
               <button type="button" onClick={() => undoToast(item.id)}
-                className={'cursor-pointer rounded px-1 hover:bg-card '
+                className={'shrink-0 whitespace-nowrap cursor-pointer rounded px-1 hover:bg-card '
                   + 'focus-visible:outline-2 focus-visible:outline-accent'}>
                 실행 취소
               </button>
             )}
             {item.kind === 'error' && (
               <button type="button" onClick={() => dismissToast(item.id)}
-                className={'cursor-pointer rounded px-1 hover:bg-card '
+                className={'shrink-0 whitespace-nowrap cursor-pointer rounded px-1 hover:bg-card '
                   + 'focus-visible:outline-2 focus-visible:outline-accent'}>
                 닫기
               </button>

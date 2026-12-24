@@ -7,6 +7,7 @@ import { createQueryClient } from '../../api/queryClient';
 import { useDraft } from '../../state/useDraft';
 import { DetailPane } from './DetailPane';
 import App from '../../App';
+import { EditorView } from '@codemirror/view';
 
 const counters = vi.hoisted(() => ({ rows: 0, sidebar: 0 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -31,6 +32,24 @@ vi.mock('../sidebar/Sidebar', async (importOriginal) => {
 const note = { id: 1, title: '제목', body: '본문', createdAt: 1, updatedAt: 1,
   deletedAt: null, isFavorite: false, categories: [] };
 afterEach(() => { cleanup(); vi.resetAllMocks(); counters.rows = 0; counters.sidebar = 0; });
+
+// TC-APP-16: 버린 새 메모의 실제 편집기 본문이 다음 새 메모에 남지 않는다.
+it('새 메모를 버리고 다시 만들면 편집기 본문이 비어 있다', async () => {
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'get_app_state') return Promise.resolve({ lastList: null, lastNoteId: null });
+    if (command === 'get_sidebar') return Promise.resolve({ categories: [], uncategorizedCount: 0, trashCount: 0 });
+    if (command === 'get_home') return Promise.resolve({ favorites: [], frequent: [], totalNotes: 0 });
+    return Promise.resolve();
+  });
+  render(<App />);
+  await screen.findByRole('button', { name: '홈' });
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  const editor = EditorView.findFromDOM(screen.getByLabelText('본문'))!;
+  act(() => editor.dispatch({ changes: { from: 0, insert: '버릴 본문' } }));
+  fireEvent.click(screen.getAllByRole('button', { name: '새 메모' })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: '저장 안 함' }));
+  expect(EditorView.findFromDOM(screen.getByLabelText('본문'))!.state.doc.toString()).toBe('');
+});
 
 // TC-APP-16: 편집 중 같은 메모의 재조회가 실패해도 초안을 유지한다.
 it('편집 중 재조회가 실패해도 내용이 남는다', async () => {
