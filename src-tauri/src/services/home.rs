@@ -1,6 +1,18 @@
-use crate::{db, error::AppError};
+use crate::{db, error::AppError, models::Home};
 use rusqlite::Connection;
+#[cfg(test)]
+#[path = "home_tests.rs"]
+mod home_tests;
 const THIRTY_DAYS_MS: i64 = 2_592_000_000;
+
+/// 첫 화면에 필요한 목록과 메모 수를 읽는다.
+pub fn get_home(conn: &Connection, now: i64) -> Result<Home, AppError> {
+    Ok(Home {
+        favorites: db::home::favorites(conn)?,
+        frequent: db::home::frequent(conn, now.saturating_sub(THIRTY_DAYS_MS))?,
+        total_notes: db::home::total_notes(conn)?,
+    })
+}
 /// 30일보다 오래된 기록만 정리해 경계 시각의 기록은 남긴다.
 pub fn prune_views(conn: &Connection, now: i64) -> Result<usize, AppError> {
     Ok(db::home::delete_before(

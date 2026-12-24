@@ -23,6 +23,29 @@ pub struct NoteSummary {
     pub is_favorite: bool,
 }
 
+/// 휴지통에서 실제 삭제된 메모 수다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct EmptyTrashResult {
+    pub deleted_count: usize,
+}
+
+/// 메모 한 건을 지정하는 명령 입력이다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteIdInput {
+    pub id: i64,
+}
+
+/// 첫 화면의 즐겨찾기와 자주 본 메모, 전체 메모 수다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Home {
+    pub favorites: Vec<NoteSummary>,
+    pub frequent: Vec<NoteSummary>,
+    pub total_notes: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CategoryPath {

@@ -2,8 +2,8 @@ use super::{log_failure, now_ms};
 use crate::{
     error::AppError,
     models::{
-        CreateNoteInput, GetNoteInput, ListNotesInput, Note, NoteCategoryInput, NoteSummary,
-        SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
+        CreateNoteInput, EmptyTrashResult, GetNoteInput, ListNotesInput, Note, NoteCategoryInput,
+        NoteIdInput, NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
     },
     services,
     state::AppState,
@@ -17,6 +17,50 @@ pub fn create_note(input: CreateNoteInput, state: State<'_, AppState>) -> Result
     let result = services::notes::create_note(&mut state.lock_db(), input, now);
     if let Err(error) = &result {
         log_failure("create_note", error);
+    }
+    result
+}
+
+/// 메모의 휴지통 이동을 서비스로 전달한다.
+#[tauri::command(async)]
+pub fn trash_note(input: NoteIdInput, state: State<'_, AppState>) -> Result<(), AppError> {
+    let now = now_ms();
+    let result = services::notes::trash_note(&mut state.lock_db(), input.id, now);
+    if let Err(error) = &result {
+        log_failure("trash_note", error);
+    }
+    result
+}
+
+/// 휴지통 메모의 복원을 서비스로 전달한다.
+#[tauri::command(async)]
+pub fn restore_note(input: NoteIdInput, state: State<'_, AppState>) -> Result<(), AppError> {
+    let result = services::notes::restore_note(&mut state.lock_db(), input.id);
+    if let Err(error) = &result {
+        log_failure("restore_note", error);
+    }
+    result
+}
+
+/// 휴지통 메모 한 건의 영구 삭제를 서비스로 전달한다.
+#[tauri::command(async)]
+pub fn delete_note_permanently(
+    input: NoteIdInput,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let result = services::notes::delete_note_permanently(&mut state.lock_db(), input.id);
+    if let Err(error) = &result {
+        log_failure("delete_note_permanently", error);
+    }
+    result
+}
+
+/// 휴지통 전체 삭제를 서비스로 전달한다.
+#[tauri::command(async)]
+pub fn empty_trash(state: State<'_, AppState>) -> Result<EmptyTrashResult, AppError> {
+    let result = services::notes::empty_trash(&mut state.lock_db());
+    if let Err(error) = &result {
+        log_failure("empty_trash", error);
     }
     result
 }

@@ -73,6 +73,15 @@ pub fn set_favorite(conn: &Connection, id: i64, at: Option<i64>) -> rusqlite::Re
     Ok(())
 }
 
+/// 삭제 시각만 바꿔 나머지 메모 정보를 보존한다.
+pub fn set_deleted_at(conn: &Connection, id: i64, at: Option<i64>) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE note SET deleted_at=?1 WHERE id=?2",
+        rusqlite::params![at, id],
+    )?;
+    Ok(())
+}
+
 // 목록에 필요한 필드만 구조체로 변환한다.
 fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteSummary> {
     Ok(NoteSummary {
@@ -117,4 +126,40 @@ pub fn unlink_category(conn: &Connection, note_id: i64, category_id: i64) -> rus
         rusqlite::params![note_id, category_id],
     )?;
     Ok(())
+}
+
+/// 외래 키 때문에 메모보다 먼저 해당 열람 기록을 지운다.
+pub fn delete_views(conn: &Connection, id: i64) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM note_view WHERE note_id = ?1", [id])
+}
+
+/// 외래 키 때문에 메모보다 먼저 해당 분류 연결을 지운다.
+pub fn delete_links(conn: &Connection, id: i64) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM note_category WHERE note_id = ?1", [id])
+}
+
+/// 서비스 확인을 거쳐도 SQL에서 휴지통 조건을 다시 적용해 원본을 보호한다.
+pub fn delete_trashed(conn: &Connection, id: i64) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM note WHERE id = ?1 AND deleted_at IS NOT NULL",
+        [id],
+    )
+}
+
+/// 휴지통 메모에 속한 열람 기록만 지운다.
+pub fn delete_trash_views(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM note_view WHERE note_id IN (SELECT id FROM note WHERE deleted_at IS NOT NULL)",
+        [],
+    )
+}
+
+/// 휴지통 메모에 속한 분류 연결만 지운다.
+pub fn delete_trash_links(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM note_category WHERE note_id IN (SELECT id FROM note WHERE deleted_at IS NOT NULL)", [])
+}
+
+/// SQL에서도 휴지통 조건을 적용해 다른 메모를 보호한다.
+pub fn delete_all_trashed(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM note WHERE deleted_at IS NOT NULL", [])
 }

@@ -5,8 +5,8 @@ use crate::{
         SAVE_IN_TRASH, SAVE_NOT_FOUND, TITLE_REQUIRED, TITLE_TOO_LONG,
     },
     models::{
-        Category, CategoryPath, CreateNoteInput, GetNoteInput, ListRef, Note, NoteCategoryInput,
-        NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
+        Category, CategoryPath, CreateNoteInput, EmptyTrashResult, GetNoteInput, ListRef, Note,
+        NoteCategoryInput, NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
     },
 };
 use rusqlite::Connection;
@@ -148,6 +148,57 @@ fn category_path(categories: &[Category], id: i64) -> CategoryPath {
 
 const TEN_MINUTES_MS: i64 = 600_000;
 
+/// 최초 삭제 시각만 기록해 반복 요청에도 기존 시각을 유지한다.
+pub fn trash_note(conn: &mut Connection, id: i64, now: i64) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    let note =
+        db::notes::find(&tx, id)?.ok_or_else(|| AppError::NotFound(NOTE_NOT_FOUND.into()))?;
+    if note.deleted_at.is_none() {
+        db::notes::set_deleted_at(&tx, id, Some(now.max(note.created_at)))?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// 삭제 시각만 지워 연결과 열람 기록을 유지한다.
+pub fn restore_note(conn: &mut Connection, id: i64) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    let note =
+        db::notes::find(&tx, id)?.ok_or_else(|| AppError::NotFound(NOTE_NOT_FOUND.into()))?;
+    if note.deleted_at.is_some() {
+        db::notes::set_deleted_at(&tx, id, None)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// 휴지통 상태를 확인한 다음 자식 행과 메모를 순서대로 원자적으로 삭제한다.
+pub fn delete_note_permanently(conn: &mut Connection, id: i64) -> Result<(), AppError> {
+    let tx = conn.transaction()?;
+    let note =
+        db::notes::find(&tx, id)?.ok_or_else(|| AppError::NotFound(NOTE_NOT_FOUND.into()))?;
+    if note.deleted_at.is_none() {
+        return Err(AppError::NoteNotInTrash);
+    }
+    db::notes::delete_views(&tx, id)?;
+    db::notes::delete_links(&tx, id)?;
+    if db::notes::delete_trashed(&tx, id)? != 1 {
+        return Err(AppError::Internal(INTERNAL.into(), None));
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// 외래 키 순서대로 휴지통 전체를 삭제하고 메모 삭제 수를 반환한다.
+pub fn empty_trash(conn: &mut Connection) -> Result<EmptyTrashResult, AppError> {
+    let tx = conn.transaction()?;
+    db::notes::delete_trash_views(&tx)?;
+    db::notes::delete_trash_links(&tx)?;
+    let deleted_count = db::notes::delete_all_trashed(&tx)?;
+    tx.commit()?;
+    Ok(EmptyTrashResult { deleted_count })
+}
+
 // 기록은 편의 기능이므로 실패 시 사용자 데이터 없이 단계와 SQLite 코드만 남긴다.
 fn warn_view(stage: &str, error: &rusqlite::Error) {
     let code = error.sqlite_error().map(|value| value.extended_code);
@@ -237,3 +288,7 @@ pub fn remove_note_from_category(
 #[cfg(test)]
 #[path = "notes_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "trash_tests.rs"]
+mod trash_tests;
