@@ -1,10 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-body { margin: 0; font-family: "Segoe UI", "Malgun Gothic", sans-serif; background: var(--background); color: var(--foreground); }
+body { margin: 0; font-size: 14px; font-family: "Segoe UI", "Malgun Gothic", sans-serif; background: var(--background); color: var(--foreground); }
 code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", monospace; }
 
 :root {
+    color-scheme: light;
     /* Base palette */
     --background: oklch(99% 0 0);
     --foreground: oklch(15% 0 0);
@@ -39,6 +40,7 @@ code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", mono
 }
 
 .dark {
+    color-scheme: dark;
     --background: #151515;
     --foreground: oklch(96% 0 0);
     --card: #1c1c1c;

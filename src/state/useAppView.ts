@@ -1,0 +1,152 @@
+// 목록 이동과 메모 열기의 최신 요청만 화면에 반영한다.
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getAppState } from '../api/app';
+import { getNote, listNotes } from '../api/notes';
+import type { AppError, AppState, ListRef } from '../api/types';
+import { createSaveQueue } from './saveQueue';
+
+export type DetailMode = 'empty' | 'view' | 'edit' | 'new' | 'trash';
+export type AppView = {
+  ready: boolean;
+  list: ListRef;
+  noteId: number | null;
+  mode: DetailMode;
+  openFailure: { id: number; error: AppError } | null;
+  selectList(list: ListRef): void;
+  openNote(id: number): Promise<void>;
+  closeDetail(): void;
+};
+const home: ListRef = { kind: 'home' };
+function sameList(a: ListRef, b: ListRef) {
+  return (
+    a.kind === b.kind &&
+    (a.kind !== 'category' || (b.kind === 'category' && a.categoryId === b.categoryId))
+  );
+}
+export function useAppView(): AppView {
+  const client = useQueryClient();
+  const request = useRef(0);
+  const baseline = useRef<AppState | null>(null);
+  const canSave = useRef(false);
+  const queue = useRef(createSaveQueue()).current;
+  const [view, setView] = useState<{
+    ready: boolean;
+    list: ListRef;
+    noteId: number | null;
+    mode: DetailMode;
+    openFailure: AppView['openFailure'];
+  }>({ ready: false, list: home, noteId: null, mode: 'empty', openFailure: null });
+  useEffect(() => {
+    const id = ++request.current;
+    async function restore() {
+      let saved: AppState;
+      try {
+        saved = await getAppState();
+      } catch {
+        if (request.current === id) setView((current) => ({ ...current, ready: true }));
+        return;
+      }
+      if (request.current !== id) return;
+      baseline.current =
+        saved.lastList === null && saved.lastNoteId === null
+          ? { lastList: home, lastNoteId: null }
+          : saved;
+      canSave.current = true;
+      let list = saved.lastList ?? home;
+      let noteId: number | null = null;
+      let mode: DetailMode = 'empty';
+      let listOk = true;
+      if (list.kind !== 'home') {
+        try {
+          await client.fetchQuery({
+            queryKey: ['notes', list],
+            queryFn: () => listNotes({ list }),
+          });
+        } catch (error) {
+          listOk = false;
+          if ((error as AppError)?.code === 'NOT_FOUND') list = home;
+        }
+      }
+      if (request.current !== id) return;
+      if (listOk && saved.lastNoteId !== null) {
+        try {
+          const note = await getNote({ id: saved.lastNoteId, recordView: false });
+          if (request.current !== id) return;
+          if ((note.deletedAt !== null) === (list.kind === 'trash')) {
+            noteId = note.id;
+            mode = note.deletedAt === null ? 'view' : 'trash';
+            client.setQueryData(['note', note.id], note);
+          }
+        } catch {
+          /* 복원 실패는 조용히 빈 상세로 처리한다. */
+        }
+      }
+      if (request.current === id) setView({ ready: true, list, noteId, mode, openFailure: null });
+    }
+    void restore();
+    return () => {
+      if (request.current === id) request.current++;
+    };
+  }, [client]);
+  useEffect(() => {
+    if (!view.ready || !canSave.current) return;
+    const value: AppState = { lastList: view.list, lastNoteId: view.noteId };
+    const previous = baseline.current;
+    if (
+      previous?.lastList &&
+      sameList(previous.lastList, view.list) &&
+      previous.lastNoteId === view.noteId
+    )
+      return;
+    baseline.current = value;
+    queue(value);
+  }, [view.ready, view.list, view.noteId, queue]);
+  function selectList(list: ListRef) {
+    if (view.ready && sameList(view.list, list)) return;
+    request.current++;
+    canSave.current = true;
+    setView({ ready: true, list, noteId: null, mode: 'empty', openFailure: null });
+  }
+  function closeDetail() {
+    request.current++;
+    canSave.current = true;
+    setView((current) => ({
+      ...current,
+      ready: true,
+      noteId: null,
+      mode: 'empty',
+      openFailure: null,
+    }));
+  }
+  async function openNote(id: number) {
+    const seq = ++request.current;
+    canSave.current = true;
+    setView((current) => ({ ...current, ready: true, openFailure: null }));
+    try {
+      const note = await getNote({ id, recordView: true });
+      // 이전 요청이 나중에 끝나도 최신 선택을 덮어쓰지 않는다.
+      if (request.current !== seq) return;
+      client.setQueryData(['note', id], note);
+      setView((current) => ({
+        ...current,
+        noteId: id,
+        mode: note.deletedAt === null ? 'view' : 'trash',
+      }));
+    } catch (error) {
+      if (request.current !== seq) return;
+      const appError = error as AppError;
+      if (appError.code === 'NOT_FOUND') {
+        for (const key of ['sidebar', 'home', 'notes'])
+          void client.invalidateQueries({ queryKey: [key] });
+      }
+      setView((current) => ({
+        ...current,
+        noteId: null,
+        mode: 'empty',
+        openFailure: { id, error: appError },
+      }));
+    }
+  }
+  return { ...view, selectList, openNote, closeDetail };
+}

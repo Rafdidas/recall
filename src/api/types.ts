@@ -1,0 +1,52 @@
+// Rust 명령과 화면이 공유하는 자료형이다.
+export type NoteSummary = {
+  id: number;
+  title: string;
+  updatedAt: number;
+  deletedAt: number | null;
+  isFavorite: boolean;
+};
+export type CategoryPath = { id: number; names: string[] };
+export type Note = NoteSummary & { body: string; createdAt: number; categories: CategoryPath[] };
+export type Category = { id: number; name: string; parentId: number | null };
+export type CategoryNode = Category & { noteCount: number; children: CategoryNode[] };
+export type ListRef =
+  | { kind: 'home' }
+  | { kind: 'category'; categoryId: number }
+  | { kind: 'uncategorized' }
+  | { kind: 'trash' };
+export type Snippet = { before: string; match: string; after: string };
+export type SearchResultItem = {
+  note: NoteSummary;
+  matchIn: 'title' | 'body';
+  snippet: Snippet | null;
+};
+export type SearchResult = { items: SearchResultItem[]; truncated: boolean };
+export type Home = { favorites: NoteSummary[]; frequent: NoteSummary[]; totalNotes: number };
+export type Sidebar = {
+  categories: CategoryNode[];
+  uncategorizedCount: number;
+  trashCount: number;
+};
+export type CategoryDeletionPreview = {
+  name: string;
+  childCount: number;
+  descendantCount: number;
+  linkedNoteCount: number;
+  linkedNoteCountWithDescendants: number;
+  renamesIfKeepChildren: { id: number; from: string; to: string }[];
+};
+export type AppState = { lastList: ListRef | null; lastNoteId: number | null };
+export type AppInfo = { version: string; dataFilePath: string };
+export type ErrorCode =
+  | 'VALIDATION'
+  | 'DUPLICATE_NAME'
+  | 'INVALID_MOVE'
+  | 'NOT_FOUND'
+  | 'NOTE_IN_TRASH'
+  | 'NOTE_NOT_IN_TRASH'
+  | 'INVALID_URL'
+  | 'OPEN_FAILED'
+  | 'EXPORT_FAILED'
+  | 'INTERNAL';
+export type AppError = { code: ErrorCode; message: string; field: string | null };
