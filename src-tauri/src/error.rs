@@ -16,6 +16,12 @@ pub(crate) const CATEGORY_NAME_TOO_LONG: &str = "분류 이름은 50자까지 �
 pub(crate) const DUPLICATE_NAME: &str = "같은 위치에 같은 이름의 분류가 있습니다";
 pub(crate) const INVALID_MOVE: &str = "자기 자신이나 하위 분류 밑으로는 옮길 수 없습니다";
 pub(crate) const CATEGORY_NOT_FOUND: &str = "이미 삭제된 분류입니다";
+pub(crate) const EXPORT_PERMISSION: &str = "내보내지 못했습니다. 이 위치에 저장할 권한이 없습니다";
+pub(crate) const EXPORT_SPACE: &str = "내보내지 못했습니다. 저장 공간이 부족합니다";
+pub(crate) const EXPORT_BUSY: &str = "내보내지 못했습니다. 같은 이름의 파일이 사용 중입니다";
+pub(crate) const EXPORT_SOURCE: &str =
+    "내보내지 못했습니다. 사용 중인 데이터 파일에는 덮어쓸 수 없습니다";
+pub(crate) const EXPORT_OTHER: &str = "내보내지 못했습니다. 다른 위치를 골라 다시 시도해 주세요";
 
 /// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
 #[derive(Debug, Error)]
@@ -107,6 +113,42 @@ pub fn open_error_message(error: &OpenError) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // TC-APP-09: 기존 전체 JSON 확인에 빠진 오류 코드와 문구 및 null 필드를 확인한다.
+    #[test]
+    fn remaining_error_json_contract() {
+        let cases = [
+            (AppError::DuplicateName, "DUPLICATE_NAME", DUPLICATE_NAME),
+            (AppError::InvalidMove, "INVALID_MOVE", INVALID_MOVE),
+            (
+                AppError::NoteNotInTrash,
+                "NOTE_NOT_IN_TRASH",
+                "휴지통에 있는 메모만 영구 삭제할 수 있습니다",
+            ),
+            (AppError::InvalidUrl, "INVALID_URL", "열 수 없는 주소입니다"),
+            (
+                AppError::OpenFailed,
+                "OPEN_FAILED",
+                "브라우저를 열지 못했습니다",
+            ),
+            (
+                AppError::ExportFailed(EXPORT_OTHER.into()),
+                "EXPORT_FAILED",
+                EXPORT_OTHER,
+            ),
+            (
+                AppError::Internal(INTERNAL.into(), None),
+                "INTERNAL",
+                INTERNAL,
+            ),
+        ];
+        for (error, code, message) in cases {
+            assert_eq!(
+                serde_json::to_value(error).unwrap(),
+                serde_json::json!({"code":code,"message":message,"field":null})
+            );
+        }
+    }
 
     /// 오류를 계약된 모양으로 직렬화하고 SQLite 오류별 문구로 바꾸는지 확인한다.
     #[test]

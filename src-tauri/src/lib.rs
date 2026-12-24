@@ -91,7 +91,12 @@ pub fn run() {
             commands::categories::move_category,
             commands::categories::preview_category_deletion,
             commands::categories::delete_category,
-            commands::search::search_notes
+            commands::search::search_notes,
+            commands::app::get_app_state,
+            commands::app::save_app_state,
+            commands::app::get_app_info,
+            commands::app::export_database,
+            commands::app::open_external_url
         ])
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -101,6 +106,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .setup(|app| {
             let identifier = &app.config().identifier;
             if !window::is_allowed_identifier(identifier, cfg!(debug_assertions)) {

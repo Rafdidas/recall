@@ -1,3 +1,4 @@
+pub mod app;
 pub mod categories;
 pub mod home;
 pub mod notes;

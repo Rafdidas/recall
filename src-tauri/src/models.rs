@@ -105,6 +105,34 @@ pub enum ListRef {
     Trash,
 }
 
+/// 마지막으로 선택한 목록과 열었던 메모다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedAppState {
+    pub last_list: Option<ListRef>,
+    pub last_note_id: Option<i64>,
+}
+
+/// 실제 데이터 파일과 앱 버전이다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub data_file_path: String,
+}
+
+/// 내보낸 파일의 경로다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExportResult {
+    pub path: String,
+}
+
+/// 외부 브라우저로 열 주소다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenExternalUrlInput {
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateNoteInput {
@@ -242,6 +270,89 @@ pub struct DeleteCategoryInput {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    // TC-APP-09: 아직 전체 JSON으로 확인하지 않은 결과 타입의 필드와 null을 확인한다.
+    #[test]
+    fn remaining_result_json_contract() {
+        assert_eq!(
+            serde_json::to_value(Category {
+                id: 1,
+                name: "A".into(),
+                parent_id: None
+            })
+            .unwrap(),
+            json!({"id":1,"name":"A","parentId":null})
+        );
+        assert_eq!(
+            serde_json::to_value(CategoryNode {
+                id: 1,
+                name: "A".into(),
+                parent_id: None,
+                note_count: 2,
+                children: vec![]
+            })
+            .unwrap(),
+            json!({"id":1,"name":"A","parentId":null,"noteCount":2,"children":[]})
+        );
+        let summary = NoteSummary {
+            id: 1,
+            title: "t".into(),
+            updated_at: 2,
+            deleted_at: None,
+            is_favorite: false,
+        };
+        let result = SearchResult {
+            items: vec![SearchResultItem {
+                note: summary,
+                match_in: "body".into(),
+                snippet: Some(Snippet {
+                    before: "a".into(),
+                    matched: "b".into(),
+                    after: "c".into(),
+                }),
+            }],
+            truncated: false,
+        };
+        assert_eq!(
+            serde_json::to_value(result).unwrap(),
+            json!({"items":[{"note":{"id":1,"title":"t","updatedAt":2,"deletedAt":null,"isFavorite":false},"matchIn":"body","snippet":{"before":"a","match":"b","after":"c"}}],"truncated":false})
+        );
+        assert_eq!(
+            serde_json::to_value(SavedAppState {
+                last_list: None,
+                last_note_id: None
+            })
+            .unwrap(),
+            json!({"lastList":null,"lastNoteId":null})
+        );
+        assert_eq!(
+            serde_json::to_value(SavedAppState {
+                last_list: Some(ListRef::Category { category_id: 3 }),
+                last_note_id: Some(4)
+            })
+            .unwrap(),
+            json!({"lastList":{"kind":"category","categoryId":3},"lastNoteId":4})
+        );
+        assert_eq!(
+            serde_json::to_value(AppInfo {
+                version: "1.0".into(),
+                data_file_path: "example.db".into()
+            })
+            .unwrap(),
+            json!({"version":"1.0","dataFilePath":"example.db"})
+        );
+        assert_eq!(
+            serde_json::to_value(Some(ExportResult {
+                path: "backup.db".into()
+            }))
+            .unwrap(),
+            json!({"path":"backup.db"})
+        );
+        assert_eq!(
+            serde_json::to_value(None::<ExportResult>).unwrap(),
+            json!(null)
+        );
+    }
 
     // 삭제 미리보기와 두 삭제 방식의 JSON 계약을 확인한다.
     #[test]

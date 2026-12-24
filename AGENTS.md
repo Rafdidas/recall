@@ -30,7 +30,7 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 | 편집기 | CodeMirror 6 (Markdown 직접 입력, 코드 블록별 복사 버튼 — 02 · D-1) |
 | Markdown 표시 | react-markdown + remark-gfm + remark-breaks, **raw HTML 비활성화**. 링크 범위는 07 · 7.6.2 |
 | 코드 강조 (보기 모드) | Shiki — 필요한 언어·테마만 번들에 포함(목록: 07 · 7.6.1). CDN·원격 로딩 금지. JavaScript 정규식 엔진 + `codeToTokens` 사용, WASM 엔진과 `codeToHtml` 금지(12 · 12.4) |
-| Rust | rusqlite **0.43**(`bundled`. rusqlite_migration과 맞는 버전이라 0.44로 올리지 않는다, 03 · 3.2), rusqlite_migration, serde, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
+| Rust | rusqlite **0.43**(`bundled`. rusqlite_migration과 맞는 버전이라 0.44로 올리지 않는다, 03 · 3.2), rusqlite_migration, serde, serde_json, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
 | 검색 | SQLite FTS5 trigram. 검색어가 3글자 미만이면 `LIKE` |
 
 새 의존성을 추가하려면 보고에 이름과 이유를 적는다. 위 목록 밖의 큰 라이브러리(SQLx, Tantivy, Zustand, 상태 관리·UI 프레임워크 등)는 프롬프트에서 허용한 경우에만 쓴다.
