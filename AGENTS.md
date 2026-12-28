@@ -4,7 +4,7 @@ Codex(구현 담당)가 이 저장소에서 코드를 작성할 때 따르는 �
 
 ## 프로젝트
 
-Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. 현재 범위는 **Phase 1 (Knowledge Foundation)**: 메모 저장, 분류 트리(다중 분류), 검색, 휴지통, 첫 화면(즐겨찾기·자주 본 메모).
+Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Phase 1(메모 저장, 분류 트리, 검색, 휴지통, 첫 화면)은 완성되었고(`v0.1.0`), 현재 범위는 **Phase 2 (비밀번호 값 잠금)** 이다.
 
 - 우선 플랫폼: **Windows**
 - 서버 없음. 모든 데이터는 PC의 SQLite 파일 하나에 저장한다.
@@ -15,6 +15,8 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 - 작업은 전달받은 프롬프트 단위로 한다(Claude가 워커로 실행한다, CLAUDE.md). 프롬프트의 **범위 밖** 항목은 건드리지 않는다.
 - 설계 문서가 구현의 근거다: [docs/plans/README.md](docs/plans/README.md)
   - 01 개요 · 02 요구사항(R-xx, N-xx, D-x) · 03 시스템 구성(기술, 폴더 구조, 계층 규칙) · 04 업무 흐름(BF-xx, P-x) · 05 기능 흐름(F-xx, S-x) · 06 화면 구성·이동(V-x) · 07 화면 상세(U-x) · **08 명령(API) 계약(K-x) — `src/api/`와 `commands/`는 08의 이름·타입을 그대로 쓴다** · 09 DB 설계(B-x) · **10 테이블 상세(T-x) — `0001_init.sql`은 10 · 10.8을 그대로 쓴다** · 11 호출 순서(Q-x) · **12 권한·보안(W-x) — capabilities와 CSP는 12의 JSON을 그대로 쓴다** · **13 오류 처리(X-x) — 오류 문구는 13을 그대로 쓴다** · 14 테스트(TC-xx, Y-x) · 15 배포·운영(Z-x)
+- **Phase 2 설계**는 `plan_261228_p2_*` 네 문서다. 번호는 Phase 1에 이어지고, Phase 1 규칙과 다르면 Phase 2 문서를 따른다.
+  - p2_02 요구사항(R-12~, N-07~, D-7~) · p2_04 흐름과 화면(F-17~, DLG-10~) · **p2_08 암호화·테이블·명령·오류 — SQL, 이름, 타입, 문구를 그대로 쓴다** · p2_14 테스트(TC-SEC)와 작업 경계
 - 설계 문서와 다르게 구현해야 할 이유가 있으면 **임의로 바꾸지 말고**, 구현은 설계대로 하거나 멈춘 뒤 보고에 이유를 적는다.
 - 설계 문서가 모호하거나 빠진 부분은 가장 단순한 방법으로 구현하고 보고에 「가정」으로 적는다.
 - 설계 문서(`docs/plans/`), `CLAUDE.md`, `AGENTS.md`는 수정하지 않는다.
@@ -31,6 +33,7 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 | Markdown 표시 | react-markdown + remark-gfm + remark-breaks, **raw HTML 비활성화**. 링크 범위는 07 · 7.6.2 |
 | 코드 강조 (보기 모드) | Shiki — 필요한 언어·테마만 번들에 포함(목록: 07 · 7.6.1). CDN·원격 로딩 금지. JavaScript 정규식 엔진 + `codeToTokens` 사용, WASM 엔진과 `codeToHtml` 금지(12 · 12.4) |
 | Rust | rusqlite **0.43**(`bundled`. rusqlite_migration과 맞는 버전이라 0.44로 올리지 않는다, 03 · 3.2), rusqlite_migration, serde, serde_json, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
+| 암호화 (Phase 2) | chacha20poly1305, argon2, getrandom, zeroize, arboard(`default-features = false`), windows **0.62.2**(Tauri와 같은 버전). 정확한 버전은 p2_08 · 2.2 |
 | 검색 | SQLite FTS5 trigram. 검색어가 3글자 미만이면 `LIKE` |
 
 새 의존성을 추가하려면 보고에 이름과 이유를 적는다. 위 목록 밖의 큰 라이브러리(SQLx, Tantivy, Zustand, 상태 관리·UI 프레임워크 등)는 프롬프트에서 허용한 경우에만 쓴다.
@@ -54,6 +57,8 @@ src-tauri/
    ├─ commands/           Tauri 명령
    ├─ services/           업무 규칙
    ├─ db/                 SQL 실행
+   ├─ platform/           Windows 함수 (DPAPI, 클립보드). unsafe는 여기에만
+   ├─ crypto.rs           암호화 함수. DB와 Windows를 모른다
    ├─ error.rs  state.rs  lib.rs  main.rs
 ```
 
@@ -63,6 +68,7 @@ src-tauri/
   - `commands`: 인자 받기, 현재 시각 구하기, DB 잠금, 서비스 호출. SQL을 쓰지 않고, 입력 검증도 하지 않는다(`services`가 한다).
   - `services`: 입력 검증과 업무 규칙. 여러 SQL은 **하나의 트랜잭션**으로 묶는다. Tauri 타입을 쓰지 않는다. 현재 시각은 직접 읽지 않고 `now: i64` 인자로 받는다(`commands`가 한 번 구해 넘김, 11 · Q-1).
   - `db`: SQL 실행과 구조체 변환만. 업무 판단을 하지 않는다.
+- `crypto.rs`와 `platform/`은 `services`만 부른다. `unsafe`는 `platform/`에만 쓰고, 왜 안전한지 `// SAFETY:` 주석을 단다(p2_08 · A-4).
 - 모든 명령은 일반 `fn`에 **`#[tauri::command(async)]`**를 붙인다. `(async)`가 없으면 메인 스레드에서 실행되어 창이 멈춘다(13 · X-1). `async fn`은 쓰지 않는다.
 - DB 연결은 `AppState { db: Mutex<Connection>, db_path: PathBuf }` 하나를 공유한다. 잠금은 `lock().unwrap_or_else(PoisonError::into_inner)`로 얻는다(13 · X-7).
 - `updated_at`·`deleted_at`·`favorited_at`에는 `max(now, created_at)`을 저장한다(13 · X-3).
@@ -131,6 +137,8 @@ src-tauri/
 - CSP를 설정하고 외부 스크립트와 인라인 스크립트를 허용하지 않는다.
 - 앱 창은 `on_navigation`으로 앱 자신의 주소만 허용한다(12 · 12.5).
 - 로그에 메모 제목·본문, 분류 이름, 검색어, 링크 주소, 내보내기 경로를 남기지 않는다(12 · 12.7).
+- 잠긴 값, 데이터 열쇠, 복구 비밀번호, 자리 표시를 로그·오류 문구·임시 파일·`app_state`에 남기지 않는다. 이 값을 담는 Rust 타입에는 `Debug`를 붙이지 않고, 다 쓰면 지워지게 `Zeroizing`으로 감싼다(p2_02 · N-09).
+- 평문을 화면으로 돌려주는 명령은 `reveal_secret` 하나뿐이다(p2_08 · K-10).
 
 ## 테스트
 
@@ -138,7 +146,7 @@ src-tauri/
 
 - **개발 실행은 항상 `npm run dev:app`을 쓴다.** `npm run tauri dev`를 바로 쓰면 사용자의 실제 메모 DB를 열 수 있다(14 · Y-1). 식별자가 `.dev`로 끝나지 않는 디버그 빌드는 DB를 열기 전에 종료한다.
 - **배포 빌드 확인은 `npm run build:check`를 쓴다.** 개발용 DB를 연다. `npm run tauri build`는 사용자가 실제로 설치할 때만 쓴다(14 · 14.2).
-- 테스트는 실제 `recall.db`를 열지 않는다. 파일이 필요하면 `tempfile`을 쓴다.
+- 테스트는 실제 `recall.db`를 열지 않는다. **자동 테스트는 PC의 클립보드를 읽거나 바꾸지 않는다.** 파일이 필요하면 `tempfile`을 쓴다.
 - 테스트마다 TC 번호를 한국어 주석으로 적는다. 시각은 `now` 값으로 넘기고 `sleep`을 쓰지 않는다.
 - 결함을 고칠 때는 먼저 그 결함을 재현하는 테스트를 추가한다(14 · Y-5).
 - 업무 규칙(`services`)은 메모리 DB(`Connection::open_in_memory()`)에 마이그레이션을 적용한 뒤 `cargo test`로 테스트한다.

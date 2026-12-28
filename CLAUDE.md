@@ -4,7 +4,7 @@ Claude가 이 저장소에서 일할 때 따르는 규칙이다. 코드 구현 �
 
 ## 프로젝트 한 줄 요약
 
-Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Tauri 2 + React/TypeScript + Rust + SQLite. 우선 플랫폼은 Windows, 첫 사용자는 개발자 본인이다. 현재 범위는 **Phase 1 (Knowledge Foundation)** 이며, 구현은 끝났고(`v0.1.0`) 사용자가 직접 쓰며 다듬는 단계다.
+Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Tauri 2 + React/TypeScript + Rust + SQLite. 우선 플랫폼은 Windows, 첫 사용자는 개발자 본인이다. 현재 **Phase 1 (Knowledge Foundation)** 은 구현이 끝나 사용자가 쓰고 있고(`v0.1.0`), 지금은 **Phase 2 (비밀번호 값 잠금)** 를 만든다.
 
 지금 상태, 남은 일, 새 PC 준비, 자주 걸리는 문제는 [docs/HANDOFF.md](docs/HANDOFF.md)에 있다. **새 PC나 새 대화에서 시작하면 먼저 읽고**, 상태가 바뀌면 그 문서의 1절과 8절을 고친다.
 
