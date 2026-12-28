@@ -1,3 +1,4 @@
+import { maskSecretMarks } from '../../lib/secretMark';
 import type { Note } from '../../api/types';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { MarkdownView } from '../../components/MarkdownView';
@@ -20,7 +21,7 @@ export function NoteBody({ note, onOpenLink, onCopyError }: {
       <ErrorBoundary resetKey={note.body} message="" retryLabel="" fallback={
         <div role="alert" className="text-[15px]">
           <p>서식을 표시하지 못해 원문을 보여 줍니다</p>
-          <div className="whitespace-pre-wrap">{note.body}</div>
+          <div className="whitespace-pre-wrap">{maskSecretMarks(note.body)}</div>
         </div>
       }>
         <MarkdownView body={note.body} onOpenLink={onOpenLink} onCopyError={onCopyError} />

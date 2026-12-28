@@ -1,7 +1,7 @@
 // 글자를 복사하고 잠깐 「복사됨」 상태를 알려 준다. 코드 블록과 설정의 경로 복사가 함께 쓴다.
 import { useEffect, useRef, useState } from 'react';
 
-export function useCopy(text: string, onError: () => void) {
+export function useCopy(text: string, onError: () => void, write: (text: string) => Promise<void> = (value) => navigator.clipboard.writeText(value)) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
@@ -16,7 +16,7 @@ export function useCopy(text: string, onError: () => void) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await write(text);
       if (!mounted.current) return;
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);

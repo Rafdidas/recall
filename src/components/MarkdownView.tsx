@@ -4,9 +4,11 @@ import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import { markdownLinks } from '../lib/markdownLinks';
 import { markdownText } from '../lib/markdownText';
+import { remarkSecretMarks } from '../lib/remarkSecretMarks';
+import { SecretChip } from './SecretChip';
 import { CodeBlock } from './CodeBlock';
 
-const plugins = [remarkGfm, remarkBreaks, markdownLinks, markdownText];
+const plugins = [remarkGfm, remarkBreaks, markdownLinks, markdownText, remarkSecretMarks];
 const rehypeOptions = { footnoteLabel: '각주', footnoteLabelProperties: {} };
 const keepUrl = (url: string) => url;
 
@@ -16,6 +18,7 @@ export const MarkdownView = memo(function MarkdownView({
   onCopyError,
 }: { body: string; onOpenLink(url: string): void; onCopyError(): void }) {
   const components = useMemo<Components>(() => ({
+    'secret-chip': ({ secretId }: { secretId?: number }) => <SecretChip id={Number(secretId)} />,
     // href가 있으면 가운데 클릭이나 끌기로 앱 창이 외부로 이동할 수 있다.
     a: ({ href, children, node }) => {
       const original = node?.properties?.['data-original-url'] ?? node?.properties?.dataOriginalUrl;
@@ -43,7 +46,7 @@ export const MarkdownView = memo(function MarkdownView({
       const code = String(children.props.children ?? '').replace(/\n$/, '');
       return <CodeBlock code={code} language={language} onCopyError={onCopyError} />;
     },
-  }), [onOpenLink, onCopyError]);
+  } as Components), [onOpenLink, onCopyError]);
   return (
     <div className="markdown-body">
       <Markdown remarkPlugins={plugins} urlTransform={keepUrl}

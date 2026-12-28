@@ -48,7 +48,9 @@ export type ErrorCode =
   | 'INVALID_URL'
   | 'OPEN_FAILED'
   | 'EXPORT_FAILED'
-  | 'INTERNAL';
+  | 'INTERNAL' | 'VAULT_LOCKED' | 'WRONG_PASSWORD' | 'SECRET_UNREADABLE' | 'CLIPBOARD_FAILED' | 'VAULT_FAILED' | 'CLEANUP_FAILED';
 export type AppError = { code: ErrorCode; message: string; field: string | null };
 
 export type NewSecret = { tempId: number; value: string };
+
+export type VaultStatus = { state: 'notSet' | 'ready' | 'needsPassword'; secretCount: number; autoBackupCount: number };

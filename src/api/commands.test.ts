@@ -4,12 +4,20 @@ import * as notes from './notes';
 import * as categories from './categories';
 import * as search from './search';
 import * as app from './app';
+import * as vault from './vault';
+import * as secrets from './secrets';
 import { invoke } from '@tauri-apps/api/core';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-it('24개 명령의 계약을 지킨다', async () => {
+it('30개 명령의 계약을 지킨다', async () => {
   const input = { id: 1 };
   const cases: [string, (input: never) => unknown, boolean][] = [
+    ['get_vault_status', vault.getVaultStatus, false],
+    ['set_recovery_password', vault.setRecoveryPassword, true],
+    ['unlock_vault', vault.unlockVault, true],
+    ['copy_with_secrets', secrets.copyWithSecrets, true],
+    ['reveal_secret', secrets.revealSecret, true],
+    ['clean_old_text', secrets.cleanOldText, false],
     ['create_note', notes.createNote, true],
     ['update_note', notes.updateNote, true],
     ['get_note', notes.getNote, true],

@@ -17,7 +17,7 @@ code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", "Mal
 .markdown-body hr { border: 0; border-top: 1px solid var(--border-strong); }
 .markdown-body blockquote { border-left: 3px solid var(--border-strong); padding-left: 1em; }
 .markdown-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
-.markdown-body a:focus-visible, .code-block button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markdown-body a:focus-visible, .secret-chip:focus-visible, .code-block button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .markdown-body :not(pre) > code { background: var(--card); padding: 0.1em 0.3em; }
 .markdown-body table { display: block; overflow-x: auto; border-collapse: collapse; }
 .markdown-body th, .markdown-body td { border: 1px solid var(--border-strong); padding: 0.3em 0.6em; }
@@ -167,3 +167,9 @@ code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", "Mal
         transform: scale(0.97);
     }
 }
+
+.secret-chip { display: inline; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--card); font-family: "Cascadia Mono", Consolas, "D2Coding", "Malgun Gothic", monospace; cursor: pointer; }
+.secret-chip:hover { border-color: var(--foreground); }
+.secret-chip-text { position: relative; display: inline-block; }
+.secret-chip svg { display: inline; vertical-align: -0.1em; user-select: none; }
+.secret-chip-copied { position: absolute; inset: 0; background: var(--card); text-align: center; user-select: none; }
