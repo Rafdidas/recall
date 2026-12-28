@@ -7,10 +7,11 @@ export const PATH = 'C:\\Users\\user\\AppData\\Roaming\\com.recall.desktop.dev\\
 
 export function settingsSetup() {
   kit.setup();
+  const vaultStatus = () => Promise.resolve({ state: 'notSet', secretCount: 0, autoBackupCount: 0 });
   // override를 지우면 원래 값으로 돌아갈 수 있게 지우기 동작을 가로챈다.
   const info = () => Promise.resolve({ version: '0.1.0', dataFilePath: PATH });
   kit.state.override = new Proxy({} as typeof kit.state.override, {
-    get: (target, key: string) => target[key] ?? (key === 'get_app_info' ? info : undefined),
+    get: (target, key: string) => target[key] ?? (key === 'get_app_info' ? info : key === 'get_vault_status' ? vaultStatus : undefined),
   });
 }
 

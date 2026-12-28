@@ -314,6 +314,14 @@ pub struct VaultStatus {
     pub auto_backup_count: usize,
 }
 
+/// 자동 백업을 지운 결과다.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedBackups {
+    pub deleted_count: usize,
+    pub failed_count: usize,
+}
+
 /// 복구 비밀번호 명령의 입력이다.
 #[derive(Deserialize)]
 pub struct RecoveryPasswordInput {

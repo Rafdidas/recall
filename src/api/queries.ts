@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSidebar } from './categories';
 import { getHome, searchNotes } from './search';
 import { getAppInfo } from './app';
+import { getVaultStatus } from './vault';
 import { getNote, listNotes } from './notes';
 import type { ListRef } from './types';
 
@@ -10,6 +11,10 @@ export const useSidebar = () => useQuery({ queryKey: ['sidebar'], queryFn: getSi
 
 // 설정 창에서만 읽는다.
 export const useAppInfo = () => useQuery({ queryKey: ['appInfo'], queryFn: getAppInfo });
+
+// 설정 창에서만 읽는다. 남겨 두지 않아 열 때마다 새로 읽는다.
+export const useVaultStatus = () =>
+  useQuery({ queryKey: ['vaultStatus'], queryFn: getVaultStatus, gcTime: 0, refetchOnMount: 'always' });
 
 export const useHome = () => useQuery({ queryKey: ['home'], queryFn: getHome });
 

@@ -225,3 +225,128 @@ fn production_parameters() {
     let row = snapshot(&s).unwrap();
     assert_eq!((row.kdf_memory_kib, row.kdf_iterations), (262_144, 3));
 }
+
+fn backup_dir(dir: &std::path::Path) -> PathBuf {
+    let backups = dir.join("backups");
+    std::fs::create_dir(&backups).unwrap();
+    backups
+}
+fn counts(s: &AppState) -> (usize, usize) {
+    let result = delete_auto_backups(s).unwrap();
+    (result.deleted_count, result.failed_count)
+}
+const BACKUP: &str = "recall-v1-20261228-000000.db";
+
+/// TC-SEC-40 이름이 맞는 보통 파일만 세고 지운다.
+#[test]
+fn delete_only_auto_backups() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("recall.db"), b"db").unwrap();
+    let s = state(dir.path().join("recall.db"));
+    assert_eq!(counts(&s), (0, 0));
+    let backups = backup_dir(dir.path());
+    let targets = [BACKUP, "recall-v12-20261227-235959.db"];
+    let others = [
+        "recall-v2.db",
+        "recall-vx-20261228-000000.db",
+        "recall-v1-20261228-000000.db.bak",
+        "RECALL-V3-20261228-000000.DB",
+        "recall-v4-20261228-000000.DB",
+        "Recall-v5-20261228-000000.db",
+        "recall-backup-20261228-1200.db",
+        "recall.db",
+        "note.txt",
+    ];
+    for name in targets.iter().chain(&others) {
+        std::fs::write(backups.join(name), b"x").unwrap();
+    }
+    let folder = backups.join("recall-v9-20261228-000000.db");
+    let before = backups.join("before-restore-20261228");
+    for sub in [&folder, &before] {
+        std::fs::create_dir(sub).unwrap();
+        std::fs::write(sub.join(BACKUP), b"x").unwrap();
+    }
+    assert_eq!(get_vault_status(&s).unwrap().auto_backup_count, 2);
+    assert_eq!(counts(&s), (2, 0));
+    assert_eq!(get_vault_status(&s).unwrap().auto_backup_count, 0);
+    for name in targets {
+        assert!(!backups.join(name).exists());
+    }
+    for name in others {
+        assert!(backups.join(name).exists(), "{name}");
+    }
+    assert!(folder.join(BACKUP).exists());
+    assert!(before.join(BACKUP).exists());
+    assert!(dir.path().join("recall.db").exists());
+    assert!(backups.is_dir());
+}
+
+/// TC-SEC-40 `backups`가 파일이면 세지도 지우지도 않는다.
+#[test]
+fn backups_file_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = state(dir.path().join("recall.db"));
+    std::fs::write(dir.path().join("backups"), b"x").unwrap();
+    assert_eq!(get_vault_status(&s).unwrap().auto_backup_count, 0);
+    assert_eq!(counts(&s), (0, 0));
+    assert!(dir.path().join("backups").exists());
+}
+
+/// TC-SEC-40 `backups`가 정션이면 가리키는 폴더를 건드리지 않는다.
+#[test]
+fn backups_junction_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("elsewhere");
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join(BACKUP), b"x").unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir(&data).unwrap();
+    // 정션은 관리자 권한 없이 만들 수 있다. 만들지 못하면 검사할 수 없으므로 실패로 알린다.
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(data.join("backups"))
+        .arg(&target)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "정션을 만들지 못했습니다");
+    let s = state(data.join("recall.db"));
+    assert_eq!(get_vault_status(&s).unwrap().auto_backup_count, 0);
+    assert_eq!(counts(&s), (0, 0));
+    assert!(target.join(BACKUP).exists());
+}
+
+/// TC-SEC-41 지우지 못한 파일을 세고 나머지는 지운다. 읽기 전용 속성은 그대로다.
+#[test]
+fn delete_counts_failures() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let s = state(dir.path().join("recall.db"));
+    let backups = backup_dir(dir.path());
+    let read_only = backups.join("recall-v1-20261228-000001.db");
+    let opened = backups.join("recall-v1-20261228-000002.db");
+    let normal = backups.join("recall-v1-20261228-000003.db");
+    for file in [&read_only, &opened, &normal] {
+        std::fs::write(file, b"x").unwrap();
+    }
+    let mut permissions = std::fs::metadata(&read_only).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&read_only, permissions.clone()).unwrap();
+    // 공유를 허용하지 않고 열면 그동안 지울 수 없다.
+    let handle = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&opened)
+        .unwrap();
+    assert_eq!(counts(&s), (1, 2));
+    drop(handle);
+    assert!(std::fs::metadata(&read_only)
+        .unwrap()
+        .permissions()
+        .readonly());
+    assert!(opened.exists());
+    assert!(!normal.exists());
+    // 임시 폴더를 치울 수 있게 되돌린다.
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&read_only, permissions).unwrap();
+}

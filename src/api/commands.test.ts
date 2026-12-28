@@ -9,12 +9,14 @@ import * as secrets from './secrets';
 import { invoke } from '@tauri-apps/api/core';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-it('30개 명령의 계약을 지킨다', async () => {
+// TC-SEC-40: 자동 백업 지우기는 인자 없이 부른다.
+it('31개 명령의 계약을 지킨다', async () => {
   const input = { id: 1 };
   const cases: [string, (input: never) => unknown, boolean][] = [
     ['get_vault_status', vault.getVaultStatus, false],
     ['set_recovery_password', vault.setRecoveryPassword, true],
     ['unlock_vault', vault.unlockVault, true],
+    ['delete_auto_backups', vault.deleteAutoBackups, false],
     ['copy_with_secrets', secrets.copyWithSecrets, true],
     ['reveal_secret', secrets.revealSecret, true],
     ['clean_old_text', secrets.cleanOldText, false],

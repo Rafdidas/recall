@@ -1,7 +1,7 @@
 use super::{log_failure, now_ms};
 use crate::{
     error::AppError,
-    models::{RecoveryPasswordInput, VaultStatus},
+    models::{DeletedBackups, RecoveryPasswordInput, VaultStatus},
     services,
     state::AppState,
 };
@@ -14,6 +14,16 @@ pub fn get_vault_status(state: State<'_, AppState>) -> Result<VaultStatus, AppEr
     let result = services::vault::get_vault_status(&state);
     if let Err(error) = &result {
         log_failure("get_vault_status", error);
+    }
+    result
+}
+
+/// 앱이 만든 자동 백업을 지운다.
+#[tauri::command(async)]
+pub fn delete_auto_backups(state: State<'_, AppState>) -> Result<DeletedBackups, AppError> {
+    let result = services::vault::delete_auto_backups(&state);
+    if let Err(error) = &result {
+        log_failure("delete_auto_backups", error);
     }
     result
 }

@@ -6,11 +6,12 @@ use crate::{
         vault::{self, VaultRow},
     },
     error::AppError,
-    models::VaultStatus,
+    models::{DeletedBackups, VaultStatus},
     platform::dpapi,
     state::AppState,
 };
 use rusqlite::Connection;
+use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
 const MEMORY_KIB: u32 = 256 * 1024;
@@ -142,6 +143,50 @@ pub fn unlock_vault(state: &AppState, password: &str, now: i64) -> Result<(), Ap
     save_if_unchanged(state, Some(&row), &replacement, true)
 }
 
+// 앱이 만든 자동 백업만 고른다. 세는 곳과 지우는 곳이 함께 쓴다.
+// symlink_metadata는 링크를 따라가지 않으므로, 링크나 정션인 `backups`는 폴더로 보지 않는다.
+fn auto_backups(db_path: &Path) -> Vec<PathBuf> {
+    let Some(dir) = db_path.parent().map(|parent| parent.join("backups")) else {
+        return Vec::new();
+    };
+    if !std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+        return Vec::new();
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|entry| {
+            entry.file_type().is_ok_and(|kind| kind.is_file())
+                && entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| db::backup_date(name).is_some())
+        })
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// 자동 백업을 지운다. 하나를 못 지워도 나머지를 계속 지운다.
+/// DB 잠금을 잡지 않으며, 읽기 전용 파일은 속성을 풀지 않고 실패로 센다.
+pub fn delete_auto_backups(state: &AppState) -> Result<DeletedBackups, AppError> {
+    let mut result = DeletedBackups {
+        deleted_count: 0,
+        failed_count: 0,
+    };
+    for file in auto_backups(&state.db_path) {
+        let read_only =
+            std::fs::symlink_metadata(&file).map_or(true, |m| m.permissions().readonly());
+        if !read_only && std::fs::remove_file(&file).is_ok() {
+            result.deleted_count += 1;
+        } else {
+            result.failed_count += 1;
+        }
+    }
+    Ok(result)
+}
+
 /// 잠금 상태, 본문의 잠긴 값과 자동 백업 수를 조회한다.
 pub fn get_vault_status(state: &AppState) -> Result<VaultStatus, AppError> {
     let conn = state.lock_db();
@@ -153,21 +198,7 @@ pub fn get_vault_status(state: &AppState) -> Result<VaultStatus, AppError> {
         Some(row) if windows_key(&row).is_ok() => "ready",
         Some(_) => "needsPassword",
     };
-    let auto_backup_count = state
-        .db_path
-        .parent()
-        .and_then(|p| std::fs::read_dir(p.join("backups")).ok())
-        .map_or(0, |entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.file_type().is_ok_and(|t| t.is_file())
-                        && e.file_name()
-                            .to_str()
-                            .is_some_and(|n| db::backup_date(n).is_some())
-                })
-                .count()
-        });
+    let auto_backup_count = auto_backups(&state.db_path).len();
     Ok(VaultStatus {
         state: status,
         secret_count,

@@ -54,3 +54,4 @@ export type AppError = { code: ErrorCode; message: string; field: string | null 
 export type NewSecret = { tempId: number; value: string };
 
 export type VaultStatus = { state: 'notSet' | 'ready' | 'needsPassword'; secretCount: number; autoBackupCount: number };
+export type DeletedBackups = { deletedCount: number; failedCount: number };

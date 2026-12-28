@@ -102,6 +102,7 @@ pub fn run() {
             commands::vault::get_vault_status,
             commands::vault::set_recovery_password,
             commands::vault::unlock_vault,
+            commands::vault::delete_auto_backups,
             commands::app::get_app_state,
             commands::app::save_app_state,
             commands::app::get_app_info,

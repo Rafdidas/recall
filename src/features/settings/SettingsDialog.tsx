@@ -8,6 +8,7 @@ import { Button } from '../../components/motion/button/base';
 import { StatefulButton } from '../../components/motion/button/stateful';
 import { useToasts } from '../../state/useToasts';
 import type { ExportState } from './useExport';
+import { VaultSection } from './VaultSection';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2';
 
@@ -42,8 +43,12 @@ export function SettingsDialog({ exportState, onExport, onClose }: {
             loadingText="내보내는 중…" successText="완료" onClick={onExport}>
             DB 파일 내보내기
           </StatefulButton>
+          <p className="mt-2 text-xs text-muted-foreground">
+            잠긴 값만 암호화되어 있습니다. 나머지 메모는 파일을 가진 사람이 읽을 수 있습니다.
+          </p>
         </div>
       </section>
+      <VaultSection disabled={pending} fallbackFocus={close} />
       <section className="mt-6">
         <h3 className="text-xs text-muted-foreground">정보</h3>
         {info.data ? <p className="mt-2">버전 {info.data.version}</p> : null}
