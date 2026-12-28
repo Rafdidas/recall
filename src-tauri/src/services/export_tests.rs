@@ -1,7 +1,14 @@
 use super::*;
-use crate::{error::AppError, models::SearchInput, services::search::search_notes};
+use crate::{
+    error::AppError,
+    models::{CreateNoteInput, NewSecret, SearchInput, UpdateNoteInput},
+    services::{
+        notes::{create_note, update_note},
+        search::search_notes,
+    },
+};
 use rusqlite::Connection;
-use std::{fs, path::Path};
+use std::{fs, path::Path, time::Duration};
 
 fn fixture(path: &Path) -> Connection {
     let conn = crate::db::open(path, 1).unwrap();
@@ -227,6 +234,159 @@ fn rejects_all_source_path_variants() {
     let other = dir.path().join("하위폴더").join("recall.db");
     export_to(&conn, &db, &other, 104).unwrap();
     export_to(&conn, &db, &dir.path().join("다른.db"), 105).unwrap();
+}
+
+// 지어낸 값이며, 색인 조각을 다른 글자와 헷갈리지 않도록 드문 글자를 쓴다.
+const LOCKED_VALUE: &str = "쀍ퟂ뗧쎓쑒쒌퓏쫹죗쐻";
+
+// 평문 메모를 저장한 뒤 값을 잠가 정리가 남은 상태를 만든다.
+fn pending_fixture(path: &Path) -> (Connection, String) {
+    let mut conn = crate::db::open(path, 1).unwrap();
+    conn.execute_batch("PRAGMA secure_delete=OFF; PRAGMA wal_autocheckpoint=0")
+        .unwrap();
+    let key = crate::crypto::new_key().unwrap();
+    crate::db::vault::insert(
+        &conn,
+        &crate::db::vault::VaultRow {
+            windows_blob: crate::platform::dpapi::protect(key.as_ref()).unwrap(),
+            recovery_blob: vec![0; 48],
+            recovery_nonce: vec![0; 24],
+            recovery_salt: vec![0; 16],
+            kdf_memory_kib: 32,
+            kdf_iterations: 2,
+            created_at: 1,
+            updated_at: 1,
+        },
+    )
+    .unwrap();
+    let value = LOCKED_VALUE.repeat(20);
+    let note = create_note(
+        &mut conn,
+        CreateNoteInput {
+            title: "예시 제목".into(),
+            body: value.clone(),
+            category_id: None,
+            new_secrets: vec![],
+        },
+        10,
+    )
+    .unwrap();
+    update_note(
+        &mut conn,
+        UpdateNoteInput {
+            id: note.id,
+            title: note.title,
+            body: "앞 \u{10ff01}\u{10ff11}\u{10ff0f} 뒤".into(),
+            new_secrets: vec![NewSecret {
+                temp_id: 1,
+                value: value.clone(),
+            }],
+        },
+        20,
+    )
+    .unwrap();
+    assert!(pending(&conn));
+    (conn, value)
+}
+
+fn pending(conn: &Connection) -> bool {
+    crate::db::app::get(conn, crate::db::app::StateKey::CleanupPending)
+        .unwrap()
+        .is_some()
+}
+
+// 색인은 세 글자씩 저장하므로 값에서 나올 수 있는 모든 조각을 바이트로 찾는다.
+fn has_fragment(path: &Path) -> bool {
+    let data = fs::read(path).unwrap();
+    let chars: Vec<char> = LOCKED_VALUE.chars().collect();
+    chars.windows(3).any(|part| {
+        let part: String = part.iter().collect();
+        data.windows(part.len()).any(|w| w == part.as_bytes())
+    })
+}
+
+// TC-SEC-23: 정리가 남아 있으면 먼저 정리해 평문과 색인 조각이 없는 파일을 내보낸다.
+#[test]
+fn export_cleans_pending_old_text_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("recall.db");
+    let (conn, value) = pending_fixture(&db);
+    // 정리 없이 만든 사본에는 조각이 남는 자료인지 먼저 확인한다.
+    let raw = dir.path().join("raw.db");
+    conn.execute("VACUUM INTO ?1", [raw.to_str().unwrap()])
+        .unwrap();
+    assert!(has_fragment(&raw));
+    let target = dir.path().join("backup.db");
+    export_to(&conn, &db, &target, 200).unwrap();
+    assert!(!pending(&conn));
+    let data = fs::read(&target).unwrap();
+    assert!(!data.windows(value.len()).any(|w| w == value.as_bytes()));
+    assert!(!has_fragment(&target));
+    let copy = Connection::open(&target).unwrap();
+    assert!(!pending(&copy));
+    for c in [&conn, &copy] {
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        let found = search_notes(
+            c,
+            SearchInput {
+                query: "앞".into()
+            },
+        )
+        .unwrap();
+        assert_eq!(found.items.len(), 1);
+    }
+}
+
+// TC-SEC-24: 정리에 실패하면 내보내지 않고 기존 대상과 정리 표시를 그대로 둔다.
+#[test]
+fn failed_cleanup_blocks_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("recall.db");
+    let (conn, _) = pending_fixture(&db);
+    conn.busy_timeout(Duration::from_millis(20)).unwrap();
+    let target = dir.path().join("backup.db");
+    fs::write(&target, b"original").unwrap();
+    // 다른 연결이 읽는 중이면 checkpoint가 busy가 된다.
+    let reader = Connection::open(&db).unwrap();
+    reader.execute_batch("BEGIN; SELECT * FROM note;").unwrap();
+    let before = files(dir.path());
+    let error = export_to(&conn, &db, &target, 201).unwrap_err();
+    assert!(matches!(&error, AppError::ExportFailed(_)));
+    assert_eq!(
+        serde_json::to_value(&error).unwrap()["code"],
+        "EXPORT_FAILED"
+    );
+    assert_eq!(
+        message(error),
+        "이전 글자를 정리하지 못해 내보내지 않았습니다. 다시 시도해 주세요"
+    );
+    assert_eq!(fs::read(&target).unwrap(), b"original");
+    assert_eq!(files(dir.path()), before);
+    assert!(pending(&conn));
+}
+
+// TC-SEC-24: 남은 것이 없으면 원본을 VACUUM하지 않는다.
+#[test]
+fn export_without_pending_does_not_vacuum_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("recall.db");
+    let conn = fixture(&db);
+    conn.execute_batch(
+        "CREATE TABLE filler (data BLOB); INSERT INTO filler VALUES (zeroblob(100000)); DROP TABLE filler;",
+    )
+    .unwrap();
+    let free = || {
+        conn.pragma_query_value(None, "freelist_count", |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
+    let before = free();
+    assert!(before > 0);
+    export_to(&conn, &db, &dir.path().join("backup.db"), 202).unwrap();
+    assert_eq!(free(), before);
 }
 
 // 기본 파일 이름은 현지 시각의 연월일과 시분을 포함한다.

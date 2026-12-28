@@ -22,6 +22,8 @@ pub(crate) const EXPORT_BUSY: &str = "내보내지 못했습니다. 같은 이�
 pub(crate) const EXPORT_SOURCE: &str =
     "내보내지 못했습니다. 사용 중인 데이터 파일에는 덮어쓸 수 없습니다";
 pub(crate) const EXPORT_OTHER: &str = "내보내지 못했습니다. 다른 위치를 골라 다시 시도해 주세요";
+pub(crate) const EXPORT_CLEANUP: &str =
+    "이전 글자를 정리하지 못해 내보내지 않았습니다. 다시 시도해 주세요";
 
 /// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
 #[derive(Debug, Error)]

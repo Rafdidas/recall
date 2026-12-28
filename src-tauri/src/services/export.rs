@@ -1,5 +1,9 @@
-use crate::error::{
-    AppError, EXPORT_BUSY, EXPORT_OTHER, EXPORT_PERMISSION, EXPORT_SOURCE, EXPORT_SPACE,
+use crate::{
+    error::{
+        AppError, EXPORT_BUSY, EXPORT_CLEANUP, EXPORT_OTHER, EXPORT_PERMISSION, EXPORT_SOURCE,
+        EXPORT_SPACE,
+    },
+    services::secrets,
 };
 use chrono::{DateTime, Local};
 use rusqlite::{Connection, ErrorCode};
@@ -100,6 +104,8 @@ pub fn export_to(
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(_) => return Err(failure(EXPORT_OTHER)),
     }
+    // 잠그기 전 글자의 조각이 사본에 들어가지 않게, 남은 정리를 끝내지 못하면 내보내지 않는다.
+    secrets::clean_old_text(conn).map_err(|_| failure(EXPORT_CLEANUP))?;
     // 기존 백업을 보존하기 위해 완성한 임시 파일만 마지막에 교체한다.
     let result = (|| {
         let text = temp.to_str().ok_or_else(|| failure(EXPORT_OTHER))?;
