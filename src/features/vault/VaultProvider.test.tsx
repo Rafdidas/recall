@@ -216,3 +216,24 @@ it('복구 입력 중 앱 단축키를 막는다', async () => {
   fireEvent.keyDown(window, { ctrlKey: true, code: 'KeyN', key: 'n' });
   expect(create).not.toHaveBeenCalled();
 });
+
+// 앱 창을 닫을 때 cancel()이 복구 비밀번호 창(DLG-10, 11)을 닫는다.
+it.each([
+  ['notSet', '복구 비밀번호 정하기'],
+  ['needsPassword', '복구 비밀번호 입력'],
+])('cancel()은 %s 상태의 창을 닫는다', async (state, title) => {
+  vi.mocked(invoke).mockResolvedValue({ state });
+  const result = vi.fn();
+  let cancel!: () => void;
+  function Client() {
+    const vault = useVault();
+    cancel = vault.cancel;
+    return <button onClick={() => void vault.prepare().then(result)}>준비</button>;
+  }
+  render(<VaultProvider><Client /></VaultProvider>);
+  fireEvent.click(screen.getByText('준비'));
+  await screen.findByRole('dialog', { name: title });
+  act(() => cancel());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(result).toHaveBeenCalledWith(false));
+});

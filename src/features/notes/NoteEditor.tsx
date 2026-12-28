@@ -6,6 +6,7 @@ import { Input } from '../../components/motion/input';
 import { FOCUS_RING } from '../../components/focusRing';
 import type { Draft } from '../../state/useDraft';
 import { useToasts } from '../../state/useToasts';
+import { EditorContextMenu } from './EditorContextMenu';
 import { useLockSelection } from './useLockSelection';
 
 type Props = {
@@ -86,17 +87,20 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
         }}
       />
       <hr className="my-4 border-border-strong" />
-      <MarkdownEditor
-        ref={editor}
-        initialValue={draft.body}
-        readOnly={isSaving}
-        autoFocus={draft.noteId !== null}
-        onChange={(body) => onChange({ body })}
-        hasSecretValue={(id) => getSecret(id) !== undefined}
-        onUnknownSecret={() => showError('붙여 넣은 잠긴 값을 찾을 수 없습니다. 지우고 다시 입력해 주세요')}
-        onLock={() => void lock()}
-        onSelectionChange={setHasSelection}
-      />
+      <EditorContextMenu editor={editor} onLock={() => void lock()} isSaving={isSaving}
+        confirming={confirming ?? false} addSecret={addSecret} getSecret={getSecret}>
+        <MarkdownEditor
+          ref={editor}
+          initialValue={draft.body}
+          readOnly={isSaving}
+          autoFocus={draft.noteId !== null}
+          onChange={(body) => onChange({ body })}
+          hasSecretValue={(id) => getSecret(id) !== undefined}
+          onUnknownSecret={() => showError('붙여 넣은 잠긴 값을 찾을 수 없습니다. 지우고 다시 입력해 주세요')}
+          onLock={() => void lock()}
+          onSelectionChange={setHasSelection}
+        />
+      </EditorContextMenu>
       {error?.field === 'body' ? (
         <p ref={bodyError} role="alert" className="text-sm text-destructive">
           {error.message}

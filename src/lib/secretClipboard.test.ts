@@ -3,6 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { secretEditor } from './secretEditor';
 import { makeSecretMark, makeTempMark } from './secretMark';
+import { pasteFromMenu } from './secretClipboard';
 
 const format = 'application/x-recall-secret';
 class FakeData {
@@ -83,6 +84,53 @@ it('임시 표시 확인', () => {
   expect(unknown).toHaveBeenCalledTimes(1);
   source.destroy(); target.destroy();
 });
+
+class FakeClipboardEvent extends Event {
+  clipboardData: FakeData;
+  constructor(type: string, init: EventInit & { clipboardData: FakeData }) {
+    super(type, init);
+    this.clipboardData = init.clipboardData;
+  }
+}
+
+// 표시 하나를 복사한 편집기와 붙일 편집기를 만든다.
+function copiedMark() {
+  vi.stubGlobal('DataTransfer', FakeData);
+  vi.stubGlobal('ClipboardEvent', FakeClipboardEvent);
+  const mark = makeSecretMark(7), source = editor(`a${mark}\nb`), data = new FakeData();
+  select(source, 0, source.state.doc.length);
+  event(source, 'copy', data);
+  return { mark, source, data, target: editor() };
+}
+
+// TC-SEC-38: 복사한 직후의 메뉴 붙여넣기는 줄바꿈 모양이 달라도 잠긴 값으로 붙는다.
+for (const [name, text] of [['LF', 'a••••••••\nb'], ['CRLF', 'a••••••••\r\nb']]) {
+  it(`메뉴 붙여넣기 ${name}`, () => {
+    const { mark, source, target } = copiedMark();
+    expect(pasteFromMenu(target, text)).toBe(true);
+    expect(target.state.doc.toString()).toBe(`a${mark}\nb`);
+    source.destroy(); target.destroy(); vi.unstubAllGlobals();
+  });
+}
+
+// TC-SEC-38: 창을 벗어났거나 앱의 다른 곳에서 복사했으면 메뉴로는 붙이지 않는다.
+for (const action of ['blur', 'copy', 'cut']) {
+  it(`${action} 뒤에는 메뉴로 잠긴 값을 붙이지 않는다`, () => {
+    const { mark, source, data, target } = copiedMark();
+    if (action === 'blur') window.dispatchEvent(new Event('blur'));
+    else document.body.dispatchEvent(new Event(action, { bubbles: true }));
+    expect(pasteFromMenu(target, 'a••••••••\nb')).toBe(false);
+    expect(target.state.doc.toString()).toBe('');
+    // 다른 글자는 그대로 붙는다.
+    expect(pasteFromMenu(target, '보통 글자')).toBe(true);
+    expect(target.state.doc.toString()).toBe('보통 글자');
+    // Ctrl+V는 확인값만 보므로 잠긴 값으로 붙는다.
+    select(target, 0, target.state.doc.length);
+    event(target, 'paste', data);
+    expect(target.state.doc.toString()).toBe(`a${mark}\nb`);
+    source.destroy(); target.destroy(); vi.unstubAllGlobals();
+  });
+}
 
 // TC-SEC-35: 읽기 전용과 파괴된 뷰는 본문이나 전송 객체를 바꾸지 않는다.
 it('읽기 전용과 리스너 정리', () => {

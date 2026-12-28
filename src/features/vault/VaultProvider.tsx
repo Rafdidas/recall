@@ -6,7 +6,7 @@ import { RecoveryDialog } from './RecoveryDialog';
 import { SetPasswordDialog } from './SetPasswordDialog';
 
 type Result<T> = { status: 'done'; value: T } | { status: 'cancelled' };
-type VaultControl = { run<T>(action: () => Promise<T>): Promise<Result<T>>; prepare(): Promise<boolean>; open: boolean };
+type VaultControl = { run<T>(action: () => Promise<T>): Promise<Result<T>>; prepare(): Promise<boolean>; cancel(): void; open: boolean };
 const Context = createContext<VaultControl | null>(null);
 
 // 앱 전체에서 하나의 복구 입력 창을 공유한다.
@@ -14,6 +14,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<null | 'unlock' | 'set'>(null);
   const waiting = useRef<((opened: boolean) => void) | null>(null);
   const preparing = useRef(false);
+  // cancel()을 부를 때마다 늘어난다. 그전에 시작한 요청은 창을 새로 열지 않는다.
+  const cancelled = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -25,13 +27,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setDialog(null);
     resolve?.(opened);
   }, []);
+  const cancel = useCallback(() => {
+    cancelled.current += 1;
+    finish(false);
+  }, [finish]);
   const run = useCallback(async <T,>(action: () => Promise<T>): Promise<Result<T>> => {
     if (waiting.current) return { status: 'cancelled' };
+    const started = cancelled.current;
     try {
       return { status: 'done', value: await action() };
     } catch (error) {
       if ((error as AppError)?.code !== 'VAULT_LOCKED') throw error;
-      if (!mounted.current || waiting.current) return { status: 'cancelled' };
+      if (!mounted.current || waiting.current || started !== cancelled.current) return { status: 'cancelled' };
       const opened = await new Promise<boolean>((resolve) => { waiting.current = resolve; setDialog('unlock'); });
       if (!opened || !mounted.current) return { status: 'cancelled' };
       return { status: 'done', value: await action() };
@@ -40,9 +47,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const prepare = useCallback(async (): Promise<boolean> => {
     if (!mounted.current || waiting.current || preparing.current) return false;
     preparing.current = true;
+    const started = cancelled.current;
     try {
       const status = await getVaultStatus();
-      if (!mounted.current || waiting.current) return false;
+      if (!mounted.current || waiting.current || started !== cancelled.current) return false;
       if (status.state === 'ready') return true;
       return await new Promise<boolean>((resolve) => {
         waiting.current = resolve;
@@ -53,7 +61,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const open = dialog !== null;
-  const value = useMemo(() => ({ run, prepare, open }), [run, prepare, open]);
+  const value = useMemo(() => ({ run, prepare, cancel, open }), [run, prepare, cancel, open]);
   return <Context.Provider value={value}>{children}
     {dialog === 'unlock' && <RecoveryDialog onFinish={finish} />}
     {dialog === 'set' && <SetPasswordDialog mode="set" onFinish={finish} />}

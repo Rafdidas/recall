@@ -35,7 +35,9 @@ export function useShortcuts(options: {
       const search = event.code === 'KeyK' || event.key.toLowerCase() === 'k';
       if (!save && !create && !search) return;
       event.preventDefault();
-      if (event.repeat || latest.current.confirming || latest.current.dialogOpen) return;
+      // 편집기 안의 창(DLG-12, 13)은 dialogOpen에 없으므로 화면도 확인한다.
+      if (event.repeat || latest.current.confirming || latest.current.dialogOpen ||
+        document.querySelector('[role="dialog"]')) return;
       if (search) { latest.current.search?.(); return; }
       if (create) { latest.current.create(); return; }
       if (!latest.current.editing) return;

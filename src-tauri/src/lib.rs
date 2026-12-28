@@ -30,6 +30,8 @@ fn create_main_window(app: &tauri::App, title: &str) -> tauri::Result<()> {
         .min_inner_size(960.0, 600.0)
         .center()
         .on_navigation(|url| window::is_app_url(url, cfg!(debug_assertions)))
+        // 편집기 우클릭 메뉴의 붙여넣기가 묻는 창 없이 클립보드를 읽게 한다(p2_08 · 9.2).
+        .enable_clipboard_access()
         .build()?;
     Ok(())
 }

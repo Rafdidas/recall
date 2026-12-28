@@ -103,8 +103,9 @@ function View() {
     latestDialogs.current.close();
     latestTrash.current.close();
     settings.close();
+    vault.cancel();
     guard(action);
-  }, [guard, settings.close]);
+  }, [guard, settings.close, vault.cancel]);
   const focusSearch = useCallback(() => search.current?.focus(), []);
   useShortcuts({ confirming: draft.confirming, dialogOpen,
     editing: draft.draft !== null, save, create, search: focusSearch,
