@@ -42,6 +42,75 @@ pub struct Note {
     pub deleted_at: Option<i64>,
     pub is_favorite: bool,
     pub categories: Vec<CategoryPath>,
+    /// 본문 안의 메모 링크. 본문에 `[[`가 없으면 비어 있다.
+    pub links: Vec<NoteLink>,
+}
+
+/// 링크가 가리키는 메모의 상태다.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LinkState {
+    Found,
+    Many,
+    Trashed,
+    Missing,
+}
+
+/// 본문 안의 메모 링크 하나. start와 end는 UTF-16 단위이고 end는 포함하지 않는다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteLink {
+    pub start: usize,
+    pub end: usize,
+    pub target: String,
+    pub title: String,
+    pub label: String,
+    pub state: LinkState,
+    pub count: usize,
+}
+
+/// 자동 완성과 고르기 창의 메모 하나다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TitleItem {
+    pub id: i64,
+    pub title: String,
+    pub categories: Vec<CategoryPath>,
+    pub updated_at: i64,
+}
+
+/// 누른 링크를 지금 상태로 해석한 결과다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedLink {
+    pub title: String,
+    pub notes: Vec<TitleItem>,
+    pub is_self: bool,
+    pub in_trash: bool,
+}
+
+/// 이 메모를 가리키는 메모 하나와 그 줄이다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Backlink {
+    pub id: i64,
+    pub title: String,
+    pub line: String,
+}
+
+/// 제목 찾기의 입력이다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchTitlesInput {
+    pub query: String,
+    pub exclude_id: Option<i64>,
+}
+
+/// 누른 링크의 안쪽 글자와 보고 있던 메모다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolveNoteLinkInput {
+    pub target: String,
+    pub from_id: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -469,6 +538,52 @@ mod tests {
         let input: CategoryIdInput = serde_json::from_value(json!({"id":1})).unwrap();
         assert_eq!(serde_json::to_value(input).unwrap(), json!({"id":1}));
     }
+    // TC-LINK-05, 08: 링크 명령의 입력과 결과가 API 계약의 모양인지 확인한다.
+    #[test]
+    fn link_json_contract() {
+        let link = NoteLink {
+            start: 1,
+            end: 6,
+            target: "a".into(),
+            title: "a".into(),
+            label: "a".into(),
+            state: LinkState::Found,
+            count: 1,
+        };
+        assert_eq!(
+            serde_json::to_value(link).unwrap(),
+            json!({"start":1,"end":6,"target":"a","title":"a","label":"a","state":"found","count":1})
+        );
+        for (state, value) in [
+            (LinkState::Many, "many"),
+            (LinkState::Trashed, "trashed"),
+            (LinkState::Missing, "missing"),
+        ] {
+            assert_eq!(serde_json::to_value(state).unwrap(), json!(value));
+        }
+        let resolved = ResolvedLink {
+            title: "a".into(),
+            notes: vec![TitleItem {
+                id: 1,
+                title: "a".into(),
+                categories: vec![],
+                updated_at: 2,
+            }],
+            is_self: false,
+            in_trash: true,
+        };
+        assert_eq!(
+            serde_json::to_value(resolved).unwrap(),
+            json!({"title":"a","notes":[{"id":1,"title":"a","categories":[],"updatedAt":2}],"isSelf":false,"inTrash":true})
+        );
+        let search: SearchTitlesInput =
+            serde_json::from_value(json!({"query":"a","excludeId":null})).unwrap();
+        assert!(search.exclude_id.is_none());
+        let resolve: ResolveNoteLinkInput =
+            serde_json::from_value(json!({"target":"a","fromId":3})).unwrap();
+        assert_eq!(resolve.from_id, 3);
+    }
+
     // 분류와 연결 입력이 API의 camelCase 형태를 유지하는지 확인한다.
     #[test]
     fn category_json_contract() {
@@ -508,10 +623,11 @@ mod tests {
                 id: 3,
                 names: vec!["a".into()],
             }],
+            links: vec![],
         };
         assert_eq!(
             serde_json::to_value(note).unwrap(),
-            json!({"id":1,"title":"t","body":"","createdAt":1,"updatedAt":2,"deletedAt":null,"isFavorite":false,"categories":[{"id":3,"names":["a"]}]})
+            json!({"id":1,"title":"t","body":"","createdAt":1,"updatedAt":2,"deletedAt":null,"isFavorite":false,"categories":[{"id":3,"names":["a"]}],"links":[]})
         );
         let summary = NoteSummary {
             id: 1,

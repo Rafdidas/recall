@@ -1,6 +1,6 @@
 // 메모와 휴지통 명령을 호출한다.
 import { call } from './client';
-import type { ListRef, NewSecret, Note, NoteSummary } from './types';
+import type { Backlink, ListRef, NewSecret, Note, NoteSummary, ResolvedLink, TitleItem } from './types';
 
 export const createNote = (input: { title: string; body: string; categoryId: number | null; newSecrets: NewSecret[] }) =>
   call<Note>('create_note', input);
@@ -30,3 +30,11 @@ export const deleteNotePermanently = (input: { id: number }) =>
   call<void>('delete_note_permanently', input);
 
 export const emptyTrash = () => call<{ deletedCount: number }>('empty_trash');
+
+export const searchTitles = (input: { query: string; excludeId: number | null }) =>
+  call<TitleItem[]>('search_titles', input);
+
+export const resolveNoteLink = (input: { target: string; fromId: number }) =>
+  call<ResolvedLink>('resolve_note_link', input);
+
+export const listBacklinks = (input: { id: number }) => call<Backlink[]>('list_backlinks', input);

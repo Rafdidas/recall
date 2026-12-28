@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('서식 오류에서 원문 표시를 가린다', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const mark = makeSecretMark(12);
-  const view = render(<NoteBody note={{ id: 1, title: '제목', body: `앞 ${mark} 뒤`, categories: [], deletedAt: null, createdAt: 1, updatedAt: 1, isFavorite: false }} onOpenLink={() => {}} onCopyError={() => {}} />);
+  const view = render(<NoteBody note={{ id: 1, title: '제목', body: `앞 ${mark} 뒤`, categories: [], links: [], deletedAt: null, createdAt: 1, updatedAt: 1, isFavorite: false }} onOpenLink={() => {}} onCopyError={() => {}} />);
   expect(screen.getByRole('alert').textContent).toContain('앞 •••••••• 뒤');
   expect(view.container.innerHTML).not.toContain(mark);
 });

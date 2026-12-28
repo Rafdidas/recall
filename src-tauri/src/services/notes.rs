@@ -119,25 +119,33 @@ pub fn set_favorite(
     Ok(())
 }
 
-/// 메모와 연결된 분류의 이름 경로를 읽어 상세 정보를 만든다.
+/// 메모와 연결된 분류의 이름 경로, 본문의 링크를 읽어 상세 정보를 만든다.
 pub(crate) fn read_note(conn: &Connection, id: i64) -> rusqlite::Result<Option<Note>> {
     let Some(mut note) = db::notes::find(conn, id)? else {
         return Ok(None);
     };
+    note.links = super::note_links::links_of(conn, &note.body)?;
     let ids = db::notes::category_ids(conn, id)?;
     if ids.is_empty() {
         return Ok(Some(note));
     }
     let categories = db::categories::list_all(conn)?;
-    for id in ids {
-        note.categories.push(category_path(&categories, id));
-    }
-    note.categories.sort_by(|a, b| {
+    note.categories = category_paths(&categories, ids);
+    Ok(Some(note))
+}
+
+/// 분류 ID들을 이름 경로로 바꾸고 이름순으로 정렬한다.
+pub(crate) fn category_paths(categories: &[Category], ids: Vec<i64>) -> Vec<CategoryPath> {
+    let mut paths: Vec<CategoryPath> = ids
+        .into_iter()
+        .map(|id| category_path(categories, id))
+        .collect();
+    paths.sort_by(|a, b| {
         let a_names: Vec<String> = a.names.iter().map(|n| n.to_lowercase()).collect();
         let b_names: Vec<String> = b.names.iter().map(|n| n.to_lowercase()).collect();
         a_names.cmp(&b_names).then_with(|| a.id.cmp(&b.id))
     });
-    Ok(Some(note))
+    paths
 }
 
 // 부모를 따라 이름을 모은 뒤 뒤집어 최상위부터 표시한다.

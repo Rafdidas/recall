@@ -7,7 +7,20 @@ export type NoteSummary = {
   isFavorite: boolean;
 };
 export type CategoryPath = { id: number; names: string[] };
-export type Note = NoteSummary & { body: string; createdAt: number; categories: CategoryPath[] };
+export type Note = NoteSummary & { body: string; createdAt: number; categories: CategoryPath[]; links: NoteLink[] };
+/** 본문 안의 메모 링크 하나. 위치는 UTF-16 단위이고 end는 포함하지 않는다. */
+export type NoteLink = {
+  start: number;
+  end: number;
+  target: string;
+  title: string;
+  label: string;
+  state: 'found' | 'many' | 'trashed' | 'missing';
+  count: number;
+};
+export type TitleItem = { id: number; title: string; categories: CategoryPath[]; updatedAt: number };
+export type ResolvedLink = { title: string; notes: TitleItem[]; isSelf: boolean; inTrash: boolean };
+export type Backlink = { id: number; title: string; line: string };
 export type Category = { id: number; name: string; parentId: number | null };
 export type CategoryNode = Category & { noteCount: number; children: CategoryNode[] };
 export type ListRef =

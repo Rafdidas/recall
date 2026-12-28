@@ -39,7 +39,7 @@ const note = (id: number, deletedAt: number | null = null) => ({
   updatedAt: 1,
   deletedAt,
   isFavorite: false,
-  categories: [],
+  categories: [], links: [],
 });
 afterEach(() => {
   cleanup();

@@ -75,6 +75,11 @@ fn marks(text: &str) -> Vec<Mark> {
     result
 }
 
+/// 글자에 잠긴 값의 자리 표시(저장 전 것 포함)가 들어 있는지 본다.
+pub fn has_mark(text: &str) -> bool {
+    !marks(text).is_empty()
+}
+
 fn mark(id: i64) -> String {
     let mut s = String::from(SAVED);
     for c in id.to_string().bytes() {

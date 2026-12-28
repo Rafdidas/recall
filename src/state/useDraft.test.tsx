@@ -11,7 +11,7 @@ import { makeTempMark } from '../lib/secretMark';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const note = { id: 1, title: '제목', body: '가\r\n나', createdAt: 1, updatedAt: 1,
-  deletedAt: null, isFavorite: false, categories: [] };
+  deletedAt: null, isFavorite: false, links: [], categories: [] };
 afterEach(() => { cleanup(); vi.resetAllMocks(); onlineManager.setOnline(true); });
 
 function setup() {

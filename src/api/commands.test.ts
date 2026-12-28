@@ -10,7 +10,7 @@ import { invoke } from '@tauri-apps/api/core';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 // TC-SEC-40: 자동 백업 지우기는 인자 없이 부른다.
-it('31개 명령의 계약을 지킨다', async () => {
+it('34개 명령의 계약을 지킨다', async () => {
   const input = { id: 1 };
   const cases: [string, (input: never) => unknown, boolean][] = [
     ['get_vault_status', vault.getVaultStatus, false],
@@ -32,6 +32,9 @@ it('31개 명령의 계약을 지킨다', async () => {
     ['delete_note_permanently', notes.deleteNotePermanently, true],
     ['empty_trash', notes.emptyTrash, false],
     ['search_notes', search.searchNotes, true],
+    ['search_titles', notes.searchTitles, true],
+    ['resolve_note_link', notes.resolveNoteLink, true],
+    ['list_backlinks', notes.listBacklinks, true],
     ['get_home', search.getHome, false],
     ['get_sidebar', categories.getSidebar, false],
     ['create_category', categories.createCategory, true],

@@ -31,7 +31,7 @@ vi.mock('../sidebar/Sidebar', async (importOriginal) => {
 });
 
 const note = { id: 1, title: '제목', body: '본문', createdAt: 1, updatedAt: 1,
-  deletedAt: null, isFavorite: false, categories: [] };
+  deletedAt: null, isFavorite: false, links: [], categories: [] };
 afterEach(() => { cleanup(); vi.resetAllMocks(); counters.rows = 0; counters.sidebar = 0; });
 
 // TC-APP-16: 버린 새 메모의 실제 편집기 본문이 다음 새 메모에 남지 않는다.

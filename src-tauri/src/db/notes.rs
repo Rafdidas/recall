@@ -15,6 +15,7 @@ pub fn find(conn: &Connection, id: i64) -> rusqlite::Result<Option<Note>> {
             deleted_at: row.get(5)?,
             is_favorite: row.get(6)?,
             categories: Vec::new(),
+            links: Vec::new(),
         }),
     ).optional()
 }

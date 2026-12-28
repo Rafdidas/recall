@@ -10,7 +10,7 @@ import { ToastHost } from '../workspace/ToastHost';
 vi.mock('../../api/notes', () => ({ setFavorite: vi.fn() }));
 const note = {
   id: 1, title: '제목', body: '본문', createdAt: 1733011200000, updatedAt: 1733184000000,
-  deletedAt: null, isFavorite: false, categories: [{ id: 2, names: ['상위', '하위'] }],
+  deletedAt: null, isFavorite: false, links: [], categories: [{ id: 2, names: ['상위', '하위'] }],
 };
 const callbacks = { onSelectList: vi.fn(), onOpenLink: vi.fn(), onCopyError: vi.fn() };
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
