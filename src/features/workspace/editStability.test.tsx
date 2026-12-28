@@ -8,6 +8,7 @@ import { useDraft } from '../../state/useDraft';
 import { DetailPane } from './DetailPane';
 import App from '../../App';
 import { EditorView } from '@codemirror/view';
+import { VaultProvider } from '../vault/VaultProvider';
 
 const counters = vi.hoisted(() => ({ rows: 0, sidebar: 0 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -73,7 +74,7 @@ it('편집 중 재조회가 실패해도 내용이 남는다', async () => {
       />
     );
   }
-  render(<QueryClientProvider client={client}><Editor /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><VaultProvider><Editor /></VaultProvider></QueryClientProvider>);
   fireEvent.click(screen.getByRole('button', { name: '시작' }));
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '수정 중' } });
   await act(async () => { await client.invalidateQueries({ queryKey: ['note', 1] }); });

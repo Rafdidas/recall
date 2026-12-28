@@ -1,16 +1,19 @@
 // 잠긴 열쇠를 한 번 열고 중단된 동작을 한 번 이어서 실행한다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppError } from '../../api/types';
+import { getVaultStatus } from '../../api/vault';
 import { RecoveryDialog } from './RecoveryDialog';
+import { SetPasswordDialog } from './SetPasswordDialog';
 
 type Result<T> = { status: 'done'; value: T } | { status: 'cancelled' };
-type VaultControl = { run<T>(action: () => Promise<T>): Promise<Result<T>>; open: boolean };
+type VaultControl = { run<T>(action: () => Promise<T>): Promise<Result<T>>; prepare(): Promise<boolean>; open: boolean };
 const Context = createContext<VaultControl | null>(null);
 
 // 앱 전체에서 하나의 복구 입력 창을 공유한다.
 export function VaultProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<null | 'unlock' | 'set'>(null);
   const waiting = useRef<((opened: boolean) => void) | null>(null);
+  const preparing = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -19,7 +22,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const finish = useCallback((opened: boolean) => {
     const resolve = waiting.current;
     waiting.current = null;
-    setOpen(false);
+    setDialog(null);
     resolve?.(opened);
   }, []);
   const run = useCallback(async <T,>(action: () => Promise<T>): Promise<Result<T>> => {
@@ -29,13 +32,32 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if ((error as AppError)?.code !== 'VAULT_LOCKED') throw error;
       if (!mounted.current || waiting.current) return { status: 'cancelled' };
-      const opened = await new Promise<boolean>((resolve) => { waiting.current = resolve; setOpen(true); });
+      const opened = await new Promise<boolean>((resolve) => { waiting.current = resolve; setDialog('unlock'); });
       if (!opened || !mounted.current) return { status: 'cancelled' };
       return { status: 'done', value: await action() };
     }
   }, []);
-  const value = useMemo(() => ({ run, open }), [run, open]);
-  return <Context.Provider value={value}>{children}{open && <RecoveryDialog onFinish={finish} />}</Context.Provider>;
+  const prepare = useCallback(async (): Promise<boolean> => {
+    if (!mounted.current || waiting.current || preparing.current) return false;
+    preparing.current = true;
+    try {
+      const status = await getVaultStatus();
+      if (!mounted.current || waiting.current) return false;
+      if (status.state === 'ready') return true;
+      return await new Promise<boolean>((resolve) => {
+        waiting.current = resolve;
+        setDialog(status.state === 'notSet' ? 'set' : 'unlock');
+      });
+    } finally {
+      preparing.current = false;
+    }
+  }, []);
+  const open = dialog !== null;
+  const value = useMemo(() => ({ run, prepare, open }), [run, prepare, open]);
+  return <Context.Provider value={value}>{children}
+    {dialog === 'unlock' && <RecoveryDialog onFinish={finish} />}
+    {dialog === 'set' && <SetPasswordDialog mode="set" onFinish={finish} />}
+  </Context.Provider>;
 }
 
 // 잠금 오류를 복구 입력으로 처리하는 동작을 돌려준다.

@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EditorToolbar } from '../../components/EditorToolbar';
 import { MarkdownEditor, type MarkdownEditorHandle } from '../../components/MarkdownEditor';
 import { Button } from '../../components/motion/button/base';
 import { Input } from '../../components/motion/input';
 import { FOCUS_RING } from '../../components/focusRing';
 import type { Draft } from '../../state/useDraft';
+import { useToasts } from '../../state/useToasts';
+import { useLockSelection } from './useLockSelection';
 
 type Props = {
   draft: Draft;
@@ -14,11 +16,16 @@ type Props = {
   onChange(patch: { title?: string; body?: string }): void;
   onSave(): void;
   onCancel(): void;
+  addSecret(value: string): number | null;
+  getSecret(id: number): string | undefined;
 };
 
-export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSave, onCancel }: Props) {
+export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSave, onCancel, addSecret, getSecret }: Props) {
   const title = useRef<HTMLInputElement>(null);
   const editor = useRef<MarkdownEditorHandle>(null);
+  const [hasSelection, setHasSelection] = useState(false);
+  const lock = useLockSelection({ editor, addSecret });
+  const { showError } = useToasts();
   const bodyError = useRef<HTMLParagraphElement>(null);
   const lastFocus = useRef<'title' | 'body'>('body');
   const wasSaving = useRef(false);
@@ -51,7 +58,7 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
       }}
     >
       <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-background">
-        <EditorToolbar editorRef={editor} readOnly={isSaving} />
+        <EditorToolbar editorRef={editor} readOnly={isSaving} canLock={hasSelection} onLock={() => void lock()} />
         <div className="flex gap-2">
           <Button size="sm" variant="outline" className={FOCUS_RING} disabled={isSaving} onClick={onCancel}>
             취소
@@ -85,6 +92,10 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
         readOnly={isSaving}
         autoFocus={draft.noteId !== null}
         onChange={(body) => onChange({ body })}
+        hasSecretValue={(id) => getSecret(id) !== undefined}
+        onUnknownSecret={() => showError('붙여 넣은 잠긴 값을 찾을 수 없습니다. 지우고 다시 입력해 주세요')}
+        onLock={() => void lock()}
+        onSelectionChange={setHasSelection}
       />
       {error?.field === 'body' ? (
         <p ref={bodyError} role="alert" className="text-sm text-destructive">

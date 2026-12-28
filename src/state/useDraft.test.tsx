@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 import { createQueryClient } from '../api/queryClient';
 import { useToastList } from './useToasts';
 import { useDraft } from './useDraft';
+import { VaultProvider } from '../features/vault/VaultProvider';
+import { makeTempMark } from '../lib/secretMark';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const note = { id: 1, title: '제목', body: '가\r\n나', createdAt: 1, updatedAt: 1,
@@ -17,7 +19,7 @@ function setup() {
   const saved = vi.fn();
   const discarded = vi.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}><VaultProvider>{children}</VaultProvider></QueryClientProvider>
   );
   const hook = renderHook(() => ({ draft: useDraft(saved, discarded), toasts: useToastList() }), { wrapper });
   return { ...hook, client, saved, discarded };
@@ -49,6 +51,107 @@ it('저장 중 중복 동작을 무시하고 필요한 키를 무효화한다', 
   expect(invalidate.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
     ['sidebar'], ['home'], ['notes'], ['note', 1], ['search'],
   ]);
+});
+
+// TC-SEC-36: 본문에 남은 알려진 임시 표시만 한 번씩 저장한다.
+it('본문의 잠긴 값만 중복 없이 보낸다', async () => {
+  vi.mocked(invoke).mockResolvedValue(note);
+  const { result } = setup();
+  let kept!: number; let removed!: number;
+  act(() => {
+    result.current.draft.startNew(null);
+    kept = result.current.draft.addSecret('가상 값')!;
+    removed = result.current.draft.addSecret('지운 값')!;
+    result.current.draft.change({ title: '제목', body: makeTempMark(kept) + makeTempMark(kept) + makeTempMark(999999999999) });
+  });
+  await act(async () => { expect(await result.current.draft.save()).toBe(true); });
+  expect(invoke).toHaveBeenCalledWith('create_note', { input: expect.objectContaining({ newSecrets: [{ tempId: kept, value: '가상 값' }] }) });
+  expect(result.current.draft.getSecret(removed)).toBeUndefined();
+});
+
+// TC-SEC-36: 저장 실패에는 값을 보존하고 재시도에 같은 값을 전달한다.
+it('실패 후 같은 잠긴 값을 다시 저장한다', async () => {
+  vi.mocked(invoke).mockRejectedValueOnce({ code: 'INTERNAL', message: '실패' }).mockResolvedValue(note);
+  const { result } = setup();
+  let id!: number;
+  act(() => { result.current.draft.startNew(null); id = result.current.draft.addSecret('가상 값')!; result.current.draft.change({ title: '제목', body: makeTempMark(id) }); });
+  await act(async () => { expect(await result.current.draft.save()).toBe(false); });
+  expect(result.current.draft.getSecret(id)).toBe('가상 값');
+  await act(async () => { expect(await result.current.draft.save()).toBe(true); });
+  const calls = vi.mocked(invoke).mock.calls.filter(([command]) => command === 'create_note');
+  expect(calls).toHaveLength(2);
+  expect(calls[0][1]).toEqual(calls[1][1]);
+  expect(result.current.draft.getSecret(id)).toBeUndefined();
+});
+
+// TC-SEC-36: 편집을 버리거나 새로 시작하면 값을 지우고 번호를 재사용하지 않는다.
+it('초안을 버리거나 새 편집을 시작하면 값을 지운다', () => {
+  const { result } = setup();
+  expect(result.current.draft.addSecret('없음')).toBeNull();
+  let first!: number; let second!: number; let third!: number;
+  const add = result.current.draft.addSecret;
+  const get = result.current.draft.getSecret;
+  act(() => { result.current.draft.startNew(null); first = add('첫 값')!; result.current.draft.change({ title: '제목' }); result.current.draft.cancel(); result.current.draft.answer('discard'); });
+  expect(get(first)).toBeUndefined();
+  act(() => { result.current.draft.startNew(null); second = add('둘째 값')!; result.current.draft.startEdit(note); });
+  expect(get(second)).toBeUndefined();
+  act(() => { third = add('셋째 값')!; result.current.draft.startNew(null); });
+  expect(get(third)).toBeUndefined();
+  expect(second).toBeGreaterThan(first);
+  expect(third).toBeGreaterThan(second);
+  expect(result.current.draft.addSecret).toBe(add);
+  expect(result.current.draft.getSecret).toBe(get);
+});
+
+// TC-SEC-36: 잠금 해제 취소와 성공은 저장 잠금과 초안 수명을 지킨다.
+it.each(['취소', '열기'])('복구 창에서 %s를 처리한다', async (choice) => {
+  vi.mocked(invoke).mockImplementation((command) => {
+    if (command === 'create_note' && vi.mocked(invoke).mock.calls.filter(([name]) => name === 'create_note').length === 1)
+      return Promise.reject({ code: 'VAULT_LOCKED', message: '잠김' });
+    return Promise.resolve(command === 'create_note' ? note : undefined);
+  });
+  const { result, saved } = setup();
+  const initialToasts = result.current.toasts.length;
+  let id!: number; let saving!: Promise<boolean>;
+  act(() => { result.current.draft.startNew(null); id = result.current.draft.addSecret('가상 값')!; result.current.draft.change({ title: '제목', body: makeTempMark(id) }); saving = result.current.draft.save(); });
+  await screen.findByText('복구 비밀번호 입력');
+  expect(result.current.draft.isSaving).toBe(true);
+  expect(result.current.draft.addSecret('차단')).toBeNull();
+  if (choice === '열기') fireEvent.change(screen.getByLabelText('복구 비밀번호'), { target: { value: '가상 비밀번호' } });
+  fireEvent.click(screen.getByRole('button', { name: choice }));
+  await act(async () => { expect(await saving).toBe(choice === '열기'); });
+  expect(result.current.draft.isSaving).toBe(false);
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === 'create_note')).toHaveLength(choice === '열기' ? 2 : 1);
+  if (choice === '취소') {
+    expect(result.current.draft.getSecret(id)).toBe('가상 값');
+    expect(result.current.draft.draft?.body).toBe(makeTempMark(id));
+    expect(result.current.toasts).toHaveLength(initialToasts);
+    expect(saved).not.toHaveBeenCalled();
+  } else expect(saved).toHaveBeenCalledWith(note);
+});
+
+// TC-SEC-36: 정리는 저장을 기다리게 하지 않으며 오류만 알린다.
+it('잠긴 값을 저장한 뒤 정리를 기다리지 않고 오류를 알린다', async () => {
+  let rejectCleanup!: (error: unknown) => void;
+  vi.mocked(invoke).mockImplementation((command) => command === 'clean_old_text'
+    ? new Promise((_resolve, reject) => { rejectCleanup = reject; }) : Promise.resolve(note));
+  const { result, saved } = setup();
+  act(() => { result.current.draft.startNew(null); const id = result.current.draft.addSecret('가상 값')!; result.current.draft.change({ title: '제목', body: makeTempMark(id) }); });
+  await act(async () => { expect(await result.current.draft.save()).toBe(true); });
+  expect(saved).toHaveBeenCalledWith(note);
+  expect(vi.mocked(invoke).mock.calls.filter(([name]) => name === 'clean_old_text')).toHaveLength(1);
+  await act(async () => { rejectCleanup({ message: '정리 실패' }); });
+  await waitFor(() => expect(result.current.toasts.some((toast) => toast.message === '정리 실패')).toBe(true));
+});
+
+// TC-SEC-36: 잠긴 값이 없으면 빈 배열을 보내고 정리하지 않는다.
+it('잠긴 값이 없으면 빈 배열로 저장한다', async () => {
+  vi.mocked(invoke).mockResolvedValue(note);
+  const { result } = setup();
+  act(() => { result.current.draft.startNew(null); result.current.draft.change({ title: '제목' }); });
+  await act(async () => { expect(await result.current.draft.save()).toBe(true); });
+  expect(invoke).toHaveBeenCalledWith('create_note', { input: expect.objectContaining({ newSecrets: [] }) });
+  expect(invoke).not.toHaveBeenCalledWith('clean_old_text');
 });
 
 // TC-NOTE-13: 저장 실패는 글과 편집 상태를 보존한다.

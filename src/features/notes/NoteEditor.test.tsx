@@ -1,6 +1,13 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as testingRender, screen } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../../api/queryClient';
+import { VaultProvider } from '../vault/VaultProvider';
+import type { ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NoteEditor } from './NoteEditor';
+
+const render = (element: ReactElement) => testingRender(element, { wrapper: ({ children }) =>
+  <QueryClientProvider client={createQueryClient()}><VaultProvider>{children}</VaultProvider></QueryClientProvider> });
 
 afterEach(cleanup);
 
@@ -8,7 +15,7 @@ afterEach(cleanup);
 it('초안과 저장 상태를 표시한다', () => {
   const change = vi.fn();
   const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
-    isSaving: false, error: null, onChange: change, onSave: vi.fn(), onCancel: vi.fn() };
+    isSaving: false, error: null, onChange: change, onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
   const { rerender } = render(<NoteEditor {...props} />);
   expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('제목');
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '수정' } });
@@ -26,7 +33,7 @@ it('본문 오류를 스크롤하여 보여 준다', () => {
   HTMLElement.prototype.scrollIntoView = scroll;
   try {
     const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
-      isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };
+      isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
     const { rerender } = render(<NoteEditor {...props} />);
     rerender(<NoteEditor {...props} error={{ field: 'body', message: '본문 오류' }} />);
     expect(scroll).toHaveBeenCalledWith({ block: 'center' });
@@ -39,7 +46,7 @@ it('본문 오류를 스크롤하여 보여 준다', () => {
 // TC-NOTE-12: 저장 실패 후 이전 입력 위치에 초점과 선택을 복원한다.
 it.each(['제목', '본문'] as const)('%s에서 시작한 저장 실패 뒤 초점을 복원한다', (field) => {
   const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
-    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };
+    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
   const { rerender } = render(<NoteEditor {...props} />);
   const input = screen.getByLabelText(field);
   act(() => input.focus());
@@ -54,7 +61,7 @@ it.each(['제목', '본문'] as const)('%s에서 시작한 저장 실패 뒤 초
 // TC-NOTE-12: 확인창에서 시작한 저장이 실패하면 원래 제목에 있었어도 본문으로 돌아간다.
 it('확인창에서 저장이 실패하면 본문으로 돌아간다', () => {
   const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
-    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };
+    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
   const { rerender } = render(<NoteEditor {...props} />);
   act(() => screen.getByLabelText('제목').focus());
   rerender(<NoteEditor {...props} confirming />);
@@ -67,7 +74,7 @@ it('확인창에서 저장이 실패하면 본문으로 돌아간다', () => {
 // TC-NOTE-12: 제목 검증 오류는 이전 본문 초점보다 우선한다.
 it('제목 오류가 나면 제목으로 초점을 옮긴다', () => {
   const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
-    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn() };
+    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
   const { rerender } = render(<NoteEditor {...props} />);
   act(() => screen.getByLabelText('본문').focus());
   rerender(<NoteEditor {...props} error={{ field: 'title', message: '제목 오류' }} />);

@@ -58,6 +58,8 @@ export function DetailPane({
         onChange={draft.change}
         onSave={() => void draft.save()}
         onCancel={draft.cancel}
+        addSecret={draft.addSecret}
+        getSecret={draft.getSecret}
       />
     );
   }

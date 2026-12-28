@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createNote, updateNote } from '../api/notes';
+import { cleanOldText } from '../api/secrets';
 import type { AppError, Note } from '../api/types';
+import { useVault } from '../features/vault/VaultProvider';
+import { splitSecretMarks } from '../lib/secretMark';
 import { validateNote } from '../lib/validateNote';
 import { useToasts } from './useToasts';
 
@@ -17,11 +20,15 @@ export type DraftControl = {
   startNew(categoryId: number | null): void;
   startEdit(note: Note): void;
   change(patch: { title?: string; body?: string }): void;
+  addSecret(value: string): number | null;
+  getSecret(tempId: number): string | undefined;
   save(): Promise<boolean>;
   cancel(): void;
   guard(action: () => void): void;
   answer(choice: 'save' | 'discard' | 'cancel'): void;
 };
+
+let nextSecretId = 0;
 
 function equalDraft(a: Draft, b: Draft) {
   return a.title.trim() === b.title.trim() &&
@@ -31,6 +38,8 @@ function equalDraft(a: Draft, b: Draft) {
 export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): DraftControl {
   const client = useQueryClient();
   const { showError } = useToasts();
+  const { run } = useVault();
+  const secrets = useRef(new Map<number, string>());
   const current = useRef<Draft | null>(null);
   const original = useRef<Draft | null>(null);
   const originalNote = useRef<Note | null>(null);
@@ -43,6 +52,7 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
   const [confirming, setConfirming] = useState(false);
 
   function replace(value: Draft | null) {
+    if (value === null) secrets.current.clear();
     current.current = value;
     setDraft(value);
   }
@@ -53,6 +63,7 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
 
   function startNew(categoryId: number | null) {
     if (saving.current) return;
+    secrets.current.clear();
     const value = { session: ++session.current, noteId: null, categoryId, title: '', body: '' };
     original.current = value;
     originalNote.current = null;
@@ -62,6 +73,7 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
 
   function startEdit(note: Note) {
     if (saving.current) return;
+    secrets.current.clear();
     const value = { session: ++session.current, noteId: note.id, categoryId: null, title: note.title, body: note.body };
     original.current = value;
     originalNote.current = note;
@@ -74,6 +86,14 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
     replace({ ...current.current, ...patch });
     setError((old) => old && patch[old.field] !== undefined ? null : old);
   }
+
+  const addSecret = useCallback((value: string) => {
+    if (!current.current || saving.current) return null;
+    const id = ++nextSecretId;
+    secrets.current.set(id, value);
+    return id;
+  }, []);
+  const getSecret = useCallback((tempId: number) => secrets.current.get(tempId), []);
 
   async function save() {
     const value = current.current;
@@ -90,11 +110,18 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
     setSaving(true);
     setError(null);
     try {
+      const ids = new Set<number>();
+      for (const part of splitSecretMarks(value.body)) {
+        if (part.kind === 'temp' && part.id !== undefined && secrets.current.has(part.id)) ids.add(part.id);
+      }
+      const newSecrets = Array.from(ids, (tempId) => ({ tempId, value: secrets.current.get(tempId)! }));
       let note: Note;
       try {
-        note = value.noteId === null
-          ? await createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets: [] })
-          : await updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets: [] });
+        const result = await run(() => value.noteId === null
+          ? createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets })
+          : updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets }));
+        if (result.status === 'cancelled') return false;
+        note = result.value;
       } catch (caught) {
         const failure = caught as AppError;
         if (failure.code === 'VALIDATION' && (failure.field === 'title' || failure.field === 'body')) {
@@ -109,6 +136,7 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
         }
         return false;
       }
+      if (newSecrets.length > 0) void cleanOldText().catch((failure: AppError) => showError(failure.message));
       for (const key of [['sidebar'], ['home'], ['notes'], ['note', note.id], ['search']]) {
         void client.invalidateQueries({ queryKey: key });
       }
@@ -143,5 +171,5 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
     return { isDirty: dirty(), isSaving: saving.current, confirming: pending.current !== null };
   }
   return { draft, isDirty: draft !== null && original.current !== null && !equalDraft(draft, original.current),
-    isSaving, error, confirming, getStatus, startNew, startEdit, change, save, cancel, guard, answer };
+    isSaving, error, confirming, getStatus, startNew, startEdit, change, addSecret, getSecret, save, cancel, guard, answer };
 }
