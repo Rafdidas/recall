@@ -30,6 +30,12 @@ pub enum AppError {
     VaultLocked,
     #[error("이 값을 열 수 없습니다. 메모의 다른 내용은 그대로 있습니다")]
     SecretUnreadable,
+    #[error("복사하지 못했습니다. 다시 시도해 주세요")]
+    ClipboardFailed,
+    #[error(
+        "메모는 저장했지만 이전 글자를 정리하지 못했습니다. 다음에 앱을 켤 때 다시 시도합니다"
+    )]
+    CleanupFailed,
     #[error("복구 비밀번호가 맞지 않습니다")]
     WrongPassword,
     #[error("비밀번호를 잠그지 못했습니다. 다시 시도해 주세요")]
@@ -63,6 +69,8 @@ impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (code, field) = match self {
             Self::SecretUnreadable => ("SECRET_UNREADABLE", None),
+            Self::ClipboardFailed => ("CLIPBOARD_FAILED", None),
+            Self::CleanupFailed => ("CLEANUP_FAILED", None),
             Self::VaultLocked => ("VAULT_LOCKED", None),
             Self::WrongPassword => ("WRONG_PASSWORD", None),
             Self::VaultFailed => ("VAULT_FAILED", None),
@@ -130,6 +138,8 @@ mod tests {
     #[test]
     fn vault_error_json() {
         for (error, code, message) in [
+            (AppError::ClipboardFailed, "CLIPBOARD_FAILED", "복사하지 못했습니다. 다시 시도해 주세요"),
+            (AppError::CleanupFailed, "CLEANUP_FAILED", "메모는 저장했지만 이전 글자를 정리하지 못했습니다. 다음에 앱을 켤 때 다시 시도합니다"),
             (
                 AppError::SecretUnreadable,
                 "SECRET_UNREADABLE",

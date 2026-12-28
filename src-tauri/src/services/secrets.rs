@@ -4,8 +4,15 @@ use crate::{
     models::{NewSecret, RevealedSecret},
     services::vault,
 };
+use crate::{platform::clipboard, state::AppState};
 use rusqlite::Connection;
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex, PoisonError},
+    thread,
+    time::Duration,
+};
+use zeroize::Zeroizing;
 
 const SAVED: char = '\u{10ff00}';
 const TEMP: char = '\u{10ff01}';
@@ -238,6 +245,133 @@ pub fn reveal(conn: &Connection, id: i64) -> Result<RevealedSecret, AppError> {
     Ok(RevealedSecret { value })
 }
 
+/// 표시를 원문으로 한 번만 바꾸고 평문을 사용 후 지운다.
+pub fn copy_text(
+    conn: &Connection,
+    text: &str,
+    values: &[NewSecret],
+) -> Result<Zeroizing<String>, AppError> {
+    let found = marks(text);
+    let mut resolved = Vec::with_capacity(found.len());
+    let mut size = text.len();
+    for m in &found {
+        let value = if m.temp {
+            let v = values
+                .iter()
+                .find(|v| v.temp_id == m.id)
+                .ok_or(AppError::SecretUnreadable)?;
+            Zeroizing::new(v.value.clone())
+        } else {
+            let mut value = reveal(conn, m.id)?;
+            Zeroizing::new(std::mem::take(&mut value.value))
+        };
+        size = size
+            .checked_sub(m.end - m.start)
+            .and_then(|n| n.checked_add(value.len()))
+            .ok_or(AppError::SecretUnreadable)?;
+        resolved.push(value);
+    }
+    let mut out = Zeroizing::new(String::with_capacity(size));
+    let mut pos = 0;
+    for (m, value) in found.iter().zip(&resolved) {
+        out.push_str(&text[pos..m.start]);
+        out.push_str(value);
+        pos = m.end;
+    }
+    out.push_str(&text[pos..]);
+    Ok(out)
+}
+
+/// 기존 CRLF를 유지하고 나머지 LF만 Windows 줄바꿈으로 바꾼다.
+pub fn windows_newlines(text: &str) -> Zeroizing<String> {
+    let bytes = text.as_bytes();
+    let extra = bytes
+        .iter()
+        .enumerate()
+        .filter(|(i, b)| **b == b'\n' && (*i == 0 || bytes[*i - 1] != b'\r'))
+        .count();
+    let mut out = Zeroizing::new(String::with_capacity(text.len() + extra));
+    let mut previous = '\0';
+    for c in text.chars() {
+        if c == '\n' && previous != '\r' {
+            out.push('\r');
+        }
+        out.push(c);
+        previous = c;
+    }
+    out
+}
+
+/// DB 잠금을 놓은 뒤 복사하고 순번을 기억해 나중에 안전하게 지운다.
+pub fn copy_with_secrets(
+    state: &AppState,
+    text: &str,
+    values: &[NewSecret],
+) -> Result<(), AppError> {
+    let text = copy_text(&state.lock_db(), text, values)?;
+    let text = windows_newlines(&text);
+    let shared = Arc::clone(&state.clipboard_sequence);
+    let mut remembered = shared.lock().unwrap_or_else(PoisonError::into_inner);
+    let sequence = clipboard::write_secret(&text).map_err(|_| AppError::ClipboardFailed)?;
+    *remembered = Some(sequence);
+    drop(remembered);
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(30));
+        clear_remembered(&shared, Some(sequence), clipboard::clear_if_unchanged);
+    });
+    Ok(())
+}
+
+// 순번 잠금을 지우는 동안 유지해 뒤이은 복사를 방해하지 않는다.
+fn clear_remembered(
+    shared: &Mutex<Option<u32>>,
+    expected: Option<u32>,
+    clear: impl FnOnce(u32) -> Result<(), clipboard::ClipboardError>,
+) {
+    let mut remembered = shared.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(sequence) = *remembered {
+        if expected.is_none() || expected == Some(sequence) {
+            if clear(sequence).is_err() {
+                tracing::warn!("클립보드 정리 실패");
+            } else {
+                *remembered = None;
+            }
+        }
+    }
+}
+
+/// 앱 종료 때 마지막으로 복사한 값을 조건부로 지운다.
+pub fn clear_on_exit(state: &AppState) {
+    clear_remembered(
+        &state.clipboard_sequence,
+        None,
+        clipboard::clear_if_unchanged,
+    );
+}
+
+/// DB 잠금 하나 안에서 색인, DB, WAL을 차례로 정리한다.
+pub fn clean_old_text(conn: &Connection) -> Result<(), AppError> {
+    if db::app::get(conn, db::app::StateKey::CleanupPending)
+        .map_err(|_| AppError::CleanupFailed)?
+        .is_none()
+    {
+        return Ok(());
+    }
+    // VACUUM만으로는 색인 조각이 남으므로 먼저 색인을 합치고 DB와 WAL을 정리한다.
+    db::secrets::optimize(conn).map_err(|_| AppError::CleanupFailed)?;
+    db::secrets::vacuum(conn).map_err(|_| AppError::CleanupFailed)?;
+    if db::secrets::checkpoint(conn).map_err(|_| AppError::CleanupFailed)? != 0 {
+        return Err(AppError::CleanupFailed);
+    }
+    db::app::delete(conn, db::app::StateKey::CleanupPending)
+        .map_err(|_| AppError::CleanupFailed)?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "secrets_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "secrets_copy_tests.rs"]
+mod copy_tests;

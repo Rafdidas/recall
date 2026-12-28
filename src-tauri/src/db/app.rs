@@ -33,3 +33,9 @@ pub fn put(conn: &Connection, key: StateKey, value: &str, now: i64) -> rusqlite:
     conn.execute("INSERT INTO app_state(state_key, value_json, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(state_key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at", (key.as_str(), value, now))?;
     Ok(())
 }
+
+/// 정리가 성공한 뒤 표시를 지운다.
+pub fn delete(conn: &Connection, key: StateKey) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM app_state WHERE state_key=?1", [key.as_str()])?;
+    Ok(())
+}

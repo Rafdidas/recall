@@ -81,3 +81,18 @@ pub fn delete_detached(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM secret WHERE detached_at IS NOT NULL", [])?;
     Ok(())
 }
+
+/// 색인 조각을 정리한다.
+pub fn optimize(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("INSERT INTO note_fts(note_fts) VALUES ('optimize')")
+}
+
+/// DB 빈 공간을 새 파일로 다시 쓴다.
+pub fn vacuum(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("VACUUM")
+}
+
+/// WAL을 잘라내고 사용 중인지 반환한다.
+pub fn checkpoint(conn: &Connection) -> rusqlite::Result<i64> {
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
+}

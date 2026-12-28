@@ -159,6 +159,19 @@ pub struct NewSecret {
     pub value: String,
 }
 
+/// 복사할 글자와 아직 저장하지 않은 잠긴 값이다.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyWithSecretsInput {
+    pub text: String,
+    pub new_secrets: Vec<NewSecret>,
+}
+impl Drop for CopyWithSecretsInput {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.text);
+    }
+}
+
 /// 값 하나만 화면에 반환한다.
 #[derive(Serialize)]
 pub struct RevealedSecret {

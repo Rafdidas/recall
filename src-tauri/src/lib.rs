@@ -9,7 +9,7 @@ pub mod services;
 pub mod state;
 mod window;
 
-use std::{path::Path, sync::Mutex};
+use std::path::Path;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
@@ -67,10 +67,7 @@ fn prepare_database(app: &tauri::App, title: &str) -> bool {
     if services::secrets::delete_detached(&conn).is_err() {
         tracing::error!("분리된 잠긴 값 정리 실패");
     }
-    app.manage(state::AppState {
-        db: Mutex::new(conn),
-        db_path: path,
-    });
+    app.manage(state::AppState::new(conn, path));
     true
 }
 
@@ -98,6 +95,8 @@ pub fn run() {
             commands::categories::delete_category,
             commands::search::search_notes,
             commands::secrets::reveal_secret,
+            commands::secrets::copy_with_secrets,
+            commands::secrets::clean_old_text,
             commands::vault::get_vault_status,
             commands::vault::set_recovery_password,
             commands::vault::unlock_vault,
@@ -137,13 +136,24 @@ pub fn run() {
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "앱 시작");
             if prepare_database(app, title) {
                 create_main_window(app, title)?;
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    if let Some(state) = handle.try_state::<state::AppState>() {
+                        if services::secrets::clean_old_text(&state.lock_db()).is_err() {
+                            tracing::warn!("옛 글자 정리 실패");
+                        }
+                    }
+                });
             }
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("앱을 시작할 수 없습니다.");
-    app.run(|_, event| {
+    app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
+            if let Some(state) = handle.try_state::<state::AppState>() {
+                services::secrets::clear_on_exit(&state);
+            }
             tracing::info!("앱 종료");
         }
     });

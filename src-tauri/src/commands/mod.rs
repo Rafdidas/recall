@@ -22,6 +22,8 @@ fn log_failure(command: &str, error: &AppError) {
     let (code, sqlite_code) = match error {
         AppError::Internal(_, sqlite_code) => ("INTERNAL", *sqlite_code),
         AppError::SecretUnreadable => ("SECRET_UNREADABLE", None),
+        AppError::ClipboardFailed => ("CLIPBOARD_FAILED", None),
+        AppError::CleanupFailed => ("CLEANUP_FAILED", None),
         AppError::VaultFailed => ("VAULT_FAILED", None),
         AppError::OpenFailed => ("OPEN_FAILED", None),
         AppError::ExportFailed(_) => ("EXPORT_FAILED", None),

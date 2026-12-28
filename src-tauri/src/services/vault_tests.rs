@@ -3,12 +3,9 @@ use crate::{
     models::{CreateNoteInput, GetNoteInput, SearchInput},
     services::{notes, search},
 };
-use std::{path::PathBuf, sync::Mutex};
+use std::path::PathBuf;
 fn state(path: PathBuf) -> AppState {
-    AppState {
-        db: Mutex::new(db::open_in_memory_for_test()),
-        db_path: path,
-    }
+    AppState::new(db::open_in_memory_for_test(), path)
 }
 fn setup(s: &AppState, p: &str) {
     set_with_params(s, p, 100, 32, 2).unwrap();
@@ -156,10 +153,7 @@ fn changed_password_and_old_copy() {
     s.lock_db()
         .execute("VACUUM INTO ?1", [path.to_str().unwrap()])
         .unwrap();
-    let copy = AppState {
-        db: Mutex::new(Connection::open(path).unwrap()),
-        db_path: PathBuf::new(),
-    };
+    let copy = AppState::new(Connection::open(path).unwrap(), PathBuf::new());
     set_with_params(&s, "replacementpassword", 101, 32, 2).unwrap();
     assert_eq!(*key, *data_key(&s.lock_db()).unwrap());
     corrupt(&s);
