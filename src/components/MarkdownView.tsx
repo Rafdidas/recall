@@ -1,23 +1,59 @@
-import { isValidElement, memo, useMemo, type ReactNode } from 'react';
-import Markdown, { type Components } from 'react-markdown';
+import { createContext, isValidElement, memo, useContext, useMemo, type ReactNode } from 'react';
+import Markdown, { type Components, type Options } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import { markdownLinks } from '../lib/markdownLinks';
 import { markdownText } from '../lib/markdownText';
+import { markNoteLinks, type NoteLinkSpan } from '../lib/noteLinkMark';
+import { remarkNoteLinkContexts, remarkNoteLinks } from '../lib/remarkNoteLinks';
 import { remarkSecretMarks } from '../lib/remarkSecretMarks';
 import { SecretChip } from './SecretChip';
 import { CodeBlock } from './CodeBlock';
+import { NoteLink } from './NoteLink';
 
 const plugins = [remarkGfm, remarkBreaks, markdownLinks, markdownText, remarkSecretMarks];
 const rehypeOptions = { footnoteLabel: '각주', footnoteLabelProperties: {} };
 const keepUrl = (url: string) => url;
+const noLinks: NoteLinkSpan[] = [];
+const ignore = () => {};
+
+// 링크 정보는 components를 새로 만들지 않고 넘긴다. 새로 만들면 코드 블록과 칩이 다시 만들어진다.
+const NoteLinksContext = createContext<{ links: NoteLinkSpan[]; open(target: string): void }>({
+  links: noLinks, open: ignore,
+});
+
+function MarkedNoteLink({ noteLink }: { noteLink?: number }) {
+  const { links, open } = useContext(NoteLinksContext);
+  const link = links[Number(noteLink) - 1];
+  return link ? <NoteLink link={link} onOpen={open} /> : null;
+}
 
 export const MarkdownView = memo(function MarkdownView({
   body,
   onOpenLink,
   onCopyError,
-}: { body: string; onOpenLink(url: string): void; onCopyError(): void }) {
+  links = noLinks,
+  onOpenNoteLink = ignore,
+}: {
+  body: string;
+  onOpenLink(url: string): void;
+  onCopyError(): void;
+  /** Rust가 찾은 메모 링크. 무엇이 링크인지는 이것으로만 정한다. */
+  links?: NoteLinkSpan[];
+  onOpenNoteLink?(target: string): void;
+}) {
+  // 메모 링크가 없으면 본문과 플러그인이 지금과 같다.
+  const source = useMemo(() => {
+    const marked = markNoteLinks(body, links);
+    if (marked === null) return { text: body, plugins };
+    const originals = links.map((link) => body.slice(link.start, link.end));
+    const withLinks: Options['remarkPlugins'] = [remarkGfm, remarkBreaks, remarkNoteLinkContexts, markdownLinks,
+      markdownText, remarkSecretMarks, [remarkNoteLinks, { originals }]];
+    return { text: marked, plugins: withLinks };
+  }, [body, links]);
+  const noteLinks = useMemo(() => ({ links, open: onOpenNoteLink }), [links, onOpenNoteLink]);
   const components = useMemo<Components>(() => ({
+    'note-link': MarkedNoteLink,
     'secret-chip': ({ secretId }: { secretId?: number }) => <SecretChip id={Number(secretId)} />,
     // href가 있으면 가운데 클릭이나 끌기로 앱 창이 외부로 이동할 수 있다.
     a: ({ href, children, node }) => {
@@ -49,10 +85,12 @@ export const MarkdownView = memo(function MarkdownView({
   } as Components), [onOpenLink, onCopyError]);
   return (
     <div className="markdown-body">
-      <Markdown remarkPlugins={plugins} urlTransform={keepUrl}
-        remarkRehypeOptions={rehypeOptions} components={components}>
-        {body}
-      </Markdown>
+      <NoteLinksContext.Provider value={noteLinks}>
+        <Markdown remarkPlugins={source.plugins} urlTransform={keepUrl}
+          remarkRehypeOptions={rehypeOptions} components={components}>
+          {source.text}
+        </Markdown>
+      </NoteLinksContext.Provider>
     </div>
   );
 });

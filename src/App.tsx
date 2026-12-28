@@ -27,6 +27,8 @@ import { UnsavedChangesDialog } from './features/workspace/UnsavedChangesDialog'
 import { useShortcuts } from './features/workspace/useShortcuts';
 import { useCloseGuard } from './features/workspace/useCloseGuard';
 import { useNavigation } from './features/workspace/useNavigation';
+import { useNoteLinks } from './features/notes/useNoteLinks';
+import { LinkChoiceDialog } from './features/notes/LinkChoiceDialog';
 import { useTrashActions } from './features/trash/useTrashActions';
 import { TrashDialogs } from './features/trash/TrashDialogs';
 import { SettingsDialog } from './features/settings/SettingsDialog';
@@ -43,7 +45,10 @@ function View() {
   const latest = useRef({ view, draft });
   latest.current = { view, draft };
   const search = useRef<SearchControl>(null);
-  const { open, select, create, edit } = useNavigation(view, draft, search);
+  const { open, select, create, createTitled, edit } = useNavigation(view, draft, search);
+  const blocked = useRef(false);
+  const isBlocked = useCallback(() => blocked.current || latest.current.draft.getStatus().confirming, []);
+  const links = useNoteLinks({ view, open, createTitled, isBlocked });
   const selectCategory = useCallback((id: number) => select({ kind: 'category', categoryId: id }), [select]);
   const save = useCallback(() => { void latest.current.draft.save(); }, []);
   const guard = useCallback((action: () => void) => latest.current.draft.guard(action), []);
@@ -90,22 +95,26 @@ function View() {
     if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
     latestDialogs.current.close();
     latestTrash.current.close();
+    links.close();
     settings.show();
-  }, [settings.show]);
+  }, [settings.show, links.close]);
   // 내보내는 중에는 쓰다 만 임시 파일이 남지 않게 앱 창 닫기를 무시한다.
   const status = useCallback(() => ({ ...latest.current.draft.getStatus(), isBusy: settings.exporting.isRunning() }),
     [settings.exporting.isRunning]);
   const vault = useVault();
-  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null || settings.open || vault.open;
+  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null || settings.open || vault.open ||
+    links.choice !== null;
+  blocked.current = dialogOpen;
   // 창 닫기의 저장 확인(DLG-1)이 분류·휴지통 대화상자와 겹치지 않게 먼저 닫는다.
   const guardClose = useCallback((action: () => void) => {
     if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
     latestDialogs.current.close();
     latestTrash.current.close();
     settings.close();
+    links.close();
     vault.cancel();
     guard(action);
-  }, [guard, settings.close, vault.cancel]);
+  }, [guard, settings.close, links.close, vault.cancel]);
   const focusSearch = useCallback(() => search.current?.focus(), []);
   useShortcuts({ confirming: draft.confirming, dialogOpen,
     editing: draft.draft !== null, save, create, search: focusSearch,
@@ -139,6 +148,9 @@ function View() {
           <>
             <UnsavedChangesDialog open={draft.confirming} title={draft.draft?.title ?? ''} onAnswer={answer} />
             <CategoryDialogs control={dialogs} />
+            {links.choice ? (
+              <LinkChoiceDialog choice={links.choice} onChoose={links.choose} onCancel={links.close} />
+            ) : null}
             <TrashDialogs dialog={trash.dialog} pending={trash.pending}
               onCancel={trash.close} onConfirm={trash.confirm} />
             {settings.open ? (
@@ -196,7 +208,7 @@ function View() {
               <DetailPane noteId={view.noteId} mode={view.mode} draft={draft} failure={view.openFailure}
                 onRetry={open} onSelectList={select} onNew={create} onEdit={edit}
                 onEditCategories={editCategories} onTrash={trashDetail}
-                trashControls={trash.controls} />
+                trashControls={trash.controls} onOpenNoteLink={links.openLink} />
             ) : null}
           </ErrorBoundary>
         }

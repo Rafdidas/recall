@@ -5,10 +5,11 @@ import { MarkdownView } from '../../components/MarkdownView';
 import { formatDetailDate } from '../../lib/formatDate';
 
 // 일반 메모와 휴지통에서 같은 제목, 날짜와 본문을 표시한다.
-export function NoteBody({ note, onOpenLink, onCopyError }: {
+export function NoteBody({ note, onOpenLink, onCopyError, onOpenNoteLink }: {
   note: Note;
   onOpenLink(url: string): void;
   onCopyError(): void;
+  onOpenNoteLink?(target: string): void;
 }) {
   const now = Date.now();
   return (
@@ -24,7 +25,8 @@ export function NoteBody({ note, onOpenLink, onCopyError }: {
           <div className="whitespace-pre-wrap">{maskSecretMarks(note.body)}</div>
         </div>
       }>
-        <MarkdownView body={note.body} onOpenLink={onOpenLink} onCopyError={onCopyError} />
+        <MarkdownView body={note.body} onOpenLink={onOpenLink} onCopyError={onCopyError}
+          links={note.links} onOpenNoteLink={onOpenNoteLink} />
       </ErrorBoundary>
     </>
   );

@@ -28,6 +28,7 @@ export function DetailPane({
   onEditCategories,
   onTrash,
   trashControls,
+  onOpenNoteLink,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
@@ -40,6 +41,7 @@ export function DetailPane({
   onEditCategories?(note: Note): void;
   onTrash?(noteId: number): void;
   trashControls?: TrashControls;
+  onOpenNoteLink?(target: string, fromId: number): void;
 }) {
   const query = useNote(noteId);
   const { showError } = useToasts();
@@ -47,6 +49,11 @@ export function DetailPane({
     void openExternalUrl({ url }).catch((error: AppError) => showError(error.message));
   }, [showError]);
   const copyError = useCallback(() => showError('복사하지 못했습니다'), [showError]);
+  // MarkdownView의 memo가 효과 있게 보고 있는 메모가 같으면 같은 함수를 넘긴다.
+  const shownId = query.data?.id;
+  const openNoteLink = useCallback((target: string) => {
+    if (shownId !== undefined) onOpenNoteLink?.(target, shownId);
+  }, [shownId, onOpenNoteLink]);
   if ((mode === 'edit' || mode === 'new') && draft?.draft) {
     return (
       <NoteEditor
@@ -86,11 +93,12 @@ export function DetailPane({
       />
     ) : null;
   return <SecretCopyProvider><SecretRevealProvider key={JSON.stringify([query.data.id, query.data.body])}>{query.data.deletedAt !== null ? (
-    <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError}
+    <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError} onOpenNoteLink={openNoteLink}
       onRestore={() => trashControls?.restore(query.data!.id, true)}
       onDelete={() => trashControls?.askDelete(query.data!.id, query.data!.title)} />
   ) : (
     <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError}
+      onOpenNoteLink={openNoteLink}
       onEdit={onEdit ? () => onEdit(query.data!) : undefined}
       onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined}
       onTrash={onTrash ? () => onTrash(query.data!.id) : undefined} />

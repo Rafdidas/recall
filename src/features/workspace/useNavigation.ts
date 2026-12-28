@@ -25,20 +25,22 @@ export function useNavigation(view: AppView, draft: DraftControl, search: RefObj
       latest.current.view.selectList(list);
     });
   }, [search]);
-  const create = useCallback(() => {
+  const startNote = useCallback((title: string) => {
     search.current?.cancelEnter();
     latest.current.draft.guard(() => {
       const list = latest.current.view.list;
       // 검색 중에 만든 메모는 보던 분류에 넣지 않는다(11 · 11.4).
       const inCategory = list.kind === 'category' && !search.current?.isSearching();
-      latest.current.draft.startNew(inCategory ? list.categoryId : null);
+      latest.current.draft.startNew(inCategory ? list.categoryId : null, title);
       latest.current.view.startNew();
     });
   }, [search]);
+  // 버튼의 onClick에 그대로 넘기므로 인자를 받지 않는다.
+  const create = useCallback(() => startNote(''), [startNote]);
   const edit = useCallback((note: Note) => {
     search.current?.cancelEnter();
     latest.current.draft.startEdit(note);
     latest.current.view.startEdit();
   }, [search]);
-  return { open, select, create, edit };
+  return { open, select, create, createTitled: startNote, edit };
 }

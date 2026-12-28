@@ -30,6 +30,8 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
   const bodyError = useRef<HTMLParagraphElement>(null);
   const lastFocus = useRef<'title' | 'body'>('body');
   const wasSaving = useRef(false);
+  // 새 메모라도 제목이 채워져 있으면 본문부터 쓴다. 처음 열 때의 값만 본다.
+  const [startsInBody] = useState(() => draft.noteId !== null || draft.title !== '');
   useLayoutEffect(() => {
     if (confirming) lastFocus.current = 'body';
   }, [confirming]);
@@ -41,8 +43,8 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
     wasSaving.current = isSaving;
   }, [isSaving, error]);
   useEffect(() => {
-    if (draft.noteId === null) title.current?.focus();
-  }, [draft.noteId]);
+    if (!startsInBody) title.current?.focus();
+  }, [startsInBody]);
   useEffect(() => {
     if (error?.field === 'title') title.current?.focus();
   }, [error]);
@@ -94,7 +96,7 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
           ref={editor}
           initialValue={draft.body}
           readOnly={isSaving}
-          autoFocus={draft.noteId !== null}
+          autoFocus={startsInBody}
           onChange={(body) => onChange({ body })}
           hasSecretValue={(id) => getSecret(id) !== undefined}
           onUnknownSecret={() => showError('붙여 넣은 잠긴 값을 찾을 수 없습니다. 지우고 다시 입력해 주세요')}

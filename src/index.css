@@ -18,6 +18,9 @@ code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", "Mal
 .markdown-body blockquote { border-left: 3px solid var(--border-strong); padding-left: 1em; }
 .markdown-body a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
 .markdown-body a:focus-visible, .secret-chip:focus-visible, .code-block button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markdown-body .note-link-head { white-space: nowrap; }
+.markdown-body .note-link svg { display: inline; vertical-align: -0.125em; margin-right: 0.2em; }
+.markdown-body .note-link:is([data-state="missing"], [data-state="trashed"]) { color: var(--muted-foreground); text-decoration-style: dotted; text-decoration-color: currentColor; }
 .markdown-body :not(pre) > code { background: var(--card); padding: 0.1em 0.3em; }
 .markdown-body table { display: block; overflow-x: auto; border-collapse: collapse; }
 .markdown-body th, .markdown-body td { border: 1px solid var(--border-strong); padding: 0.3em 0.6em; }

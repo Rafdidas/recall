@@ -4,8 +4,8 @@ import { FOCUS_RING } from '../../components/focusRing';
 import { formatDetailDate } from '../../lib/formatDate';
 import { NoteBody } from '../notes/NoteBody';
 
-export function TrashNoteView({ note, onOpenLink, onCopyError, onRestore, onDelete }: {
-  note: Note; onOpenLink(url: string): void; onCopyError(): void; onRestore?(): void; onDelete?(): void;
+export function TrashNoteView({ note, onOpenLink, onCopyError, onOpenNoteLink, onRestore, onDelete }: {
+  note: Note; onOpenLink(url: string): void; onCopyError(): void; onOpenNoteLink?(target: string): void; onRestore?(): void; onDelete?(): void;
 }) {
   return (
     <article className="max-w-[760px] p-6">
@@ -24,7 +24,7 @@ export function TrashNoteView({ note, onOpenLink, onCopyError, onRestore, onDele
           </Button>
         </div>
       </div>
-      <NoteBody note={note} onOpenLink={onOpenLink} onCopyError={onCopyError} />
+      <NoteBody note={note} onOpenLink={onOpenLink} onCopyError={onCopyError} onOpenNoteLink={onOpenNoteLink} />
     </article>
   );
 }

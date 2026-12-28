@@ -17,7 +17,7 @@ export type DraftControl = {
   error: FieldError | null;
   confirming: boolean;
   getStatus(): { isDirty: boolean; isSaving: boolean; confirming: boolean };
-  startNew(categoryId: number | null): void;
+  startNew(categoryId: number | null, title?: string): void;
   startEdit(note: Note): void;
   change(patch: { title?: string; body?: string }): void;
   addSecret(value: string): number | null;
@@ -61,10 +61,11 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
     return current.current !== null && original.current !== null && !equalDraft(current.current, original.current);
   }
 
-  function startNew(categoryId: number | null) {
+  // 채워 준 제목은 고치지 않은 상태로 본다. 바로 취소하면 확인창이 나오지 않는다.
+  function startNew(categoryId: number | null, title = '') {
     if (saving.current) return;
     secrets.current.clear();
-    const value = { session: ++session.current, noteId: null, categoryId, title: '', body: '' };
+    const value = { session: ++session.current, noteId: null, categoryId, title, body: '' };
     original.current = value;
     originalNote.current = null;
     setError(null);

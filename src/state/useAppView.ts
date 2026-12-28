@@ -24,6 +24,8 @@ export type AppView = {
   stopEdit(): void;
   leaveDeletedCategory(keepDetail: boolean): void;
   whenStateSaved(): Promise<void>;
+  /** 다른 메모나 목록을 고르거나 편집을 시작할 때마다 커진다. 늦게 온 결과를 버릴 때 쓴다. */
+  version(): number;
 };
 const home: ListRef = { kind: 'home' };
 export function sameList(a: ListRef, b: ListRef) {
@@ -204,6 +206,10 @@ export function useAppView(): AppView {
     await queue.whenSaved();
   }
 
-  return { ...view, selectList, openNote, closeNote, cancelOpen, closeTrashed, showNote, startNew, startEdit, stopEdit,
+  function version() {
+    return request.current;
+  }
+
+  return { ...view, version, selectList, openNote, closeNote, cancelOpen, closeTrashed, showNote, startNew, startEdit, stopEdit,
     leaveDeletedCategory, whenStateSaved };
 }
