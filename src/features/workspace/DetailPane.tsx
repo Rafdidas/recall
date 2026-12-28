@@ -29,6 +29,9 @@ export function DetailPane({
   onTrash,
   trashControls,
   onOpenNoteLink,
+  onOpenBacklink,
+  onBack,
+  onCancelEdit,
 }: {
   noteId: number | null;
   failure: { id: number; error: AppError } | null;
@@ -42,6 +45,10 @@ export function DetailPane({
   onTrash?(noteId: number): void;
   trashControls?: TrashControls;
   onOpenNoteLink?(target: string, fromId: number): void;
+  onOpenBacklink?(id: number): void;
+  /** 돌아갈 메모가 있을 때만 준다. */
+  onBack?(): void;
+  onCancelEdit?(): void;
 }) {
   const query = useNote(noteId);
   const { showError } = useToasts();
@@ -64,7 +71,7 @@ export function DetailPane({
         confirming={draft.confirming}
         onChange={draft.change}
         onSave={() => void draft.save()}
-        onCancel={draft.cancel}
+        onCancel={onCancelEdit ?? (() => draft.cancel())}
         addSecret={draft.addSecret}
         getSecret={draft.getSecret}
       />
@@ -98,7 +105,7 @@ export function DetailPane({
       onDelete={() => trashControls?.askDelete(query.data!.id, query.data!.title)} />
   ) : (
     <NoteView note={query.data} onSelectList={onSelectList} onOpenLink={openLink} onCopyError={copyError}
-      onOpenNoteLink={openNoteLink}
+      onOpenNoteLink={openNoteLink} onOpenBacklink={onOpenBacklink} onBack={onBack}
       onEdit={onEdit ? () => onEdit(query.data!) : undefined}
       onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined}
       onTrash={onTrash ? () => onTrash(query.data!.id) : undefined} />

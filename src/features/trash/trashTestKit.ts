@@ -36,6 +36,7 @@ export async function backend(command: string, input?: any): Promise<unknown> {
   if (command === 'search_notes') {
     return { truncated: false, items: alive().map((each) => ({ note: each, matchIn: 'title', snippet: null })) };
   }
+  if (command === 'list_backlinks') return [];
   const target = input && find(input.id);
   if (['get_note', 'trash_note', 'restore_note', 'delete_note_permanently'].includes(command) && !target) throw gone;
   if (command === 'get_note') return { ...target };

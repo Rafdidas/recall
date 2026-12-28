@@ -40,7 +40,9 @@ export function MainLayout({
         >
           {list}
         </section>
-        <section ref={detailRef} aria-label="메모 상세" className="relative min-w-[400px] flex-1 overflow-y-auto">
+        {/* 링크로 메모를 열면 초점을 여기에 둔다. 테두리는 그리지 않는다. */}
+        <section ref={detailRef} aria-label="메모 상세" tabIndex={-1}
+          className="relative min-w-[400px] flex-1 overflow-y-auto outline-none">
           {detail}
         </section>
       </div>

@@ -1,5 +1,5 @@
 // 메모 링크를 누른 순간에 다시 찾아 열기, 고르기(DLG-15), 알림, 새 메모로 잇는다(F-27).
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveNoteLink } from '../../api/notes';
 import type { AppError, ResolvedLink } from '../../api/types';
 import type { AppView } from '../../state/useAppView';
@@ -51,10 +51,20 @@ export function useNoteLinks(options: Options) {
   }, [showInfo, showError]);
 
   const close = useCallback(() => setChoice(null), []);
+  const [picked, setPicked] = useState<number | null>(null);
   const choose = useCallback((noteId: number) => {
     setChoice(null);
-    latest.current.open(noteId);
+    setPicked(noteId);
   }, []);
+  // 대화상자가 초점을 링크로 돌려놓은 다음에 연다. 그래야 연 뒤의 초점이 상세 칸에 남는다.
+  useEffect(() => {
+    if (picked === null) return;
+    const timer = setTimeout(() => {
+      setPicked(null);
+      latest.current.open(picked);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [picked]);
 
   return { openLink, choice, choose, close };
 }

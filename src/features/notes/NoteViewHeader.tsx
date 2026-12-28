@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Pencil, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Star, Trash2 } from 'lucide-react';
 import { useSetFavorite } from '../../api/mutations';
 import type { ListRef, Note } from '../../api/types';
 import { ChipRow } from '../../components/ChipRow';
@@ -7,8 +7,8 @@ import { Button } from '../../components/motion/button/base';
 import { Tooltip } from '../../components/motion/tooltip';
 import { FOCUS_RING } from '../../components/focusRing';
 
-export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories, onTrash }: {
-  note: Note; onSelectList(list: ListRef): void; onEdit?(): void; onEditCategories?(): void; onTrash?(): void;
+export function NoteViewHeader({ note, onSelectList, onBack, onEdit, onEditCategories, onTrash }: {
+  note: Note; onSelectList(list: ListRef): void; onBack?(): void; onEdit?(): void; onEditCategories?(): void; onTrash?(): void;
 }) {
   const mutation = useSetFavorite();
   const pending = useRef(false);
@@ -22,6 +22,12 @@ export function NoteViewHeader({ note, onSelectList, onEdit, onEditCategories, o
   }
   return (
     <div className="flex h-12 items-center gap-3">
+      {onBack ? <Tooltip content="이전 메모 (Alt+←)">
+        <button type="button" aria-label="이전 메모" onClick={onBack}
+          className={`shrink-0 cursor-pointer rounded p-2 ${FOCUS_RING}`}>
+          <ArrowLeft size={18} />
+        </button>
+      </Tooltip> : null}
       <ChipRow chips={chips} onSelect={(id) => onSelectList(
         id === null ? { kind: 'uncategorized' } : { kind: 'category', categoryId: id },
       )} />

@@ -16,7 +16,7 @@ export function useTrashConfirm({ view, draft, invalidate }: {
   view: AppView;
   draft: DraftControl;
   /** 메모가 휴지통에서 나온 것처럼 관련 조회를 모두 다시 부른다. */
-  invalidate(noteId: number): void;
+  invalidate(): void;
 }) {
   const client = useQueryClient();
   const { showError } = useToasts();
@@ -38,17 +38,18 @@ export function useTrashConfirm({ view, draft, invalidate }: {
     latest.current.view.cancelOpen(id);
     latest.current.view.closeNote(id);
     client.removeQueries({ queryKey: ['note', id] });
+    client.removeQueries({ queryKey: ['backlinks', id] });
   }
 
   // 행이 갱신된 뒤에 창을 닫을 수 있게 목록을 다시 읽을 때까지 기다린다.
   async function refreshTrash() {
-    await Promise.all([['sidebar'], ['notes', { kind: 'trash' }]]
+    await Promise.all([['sidebar'], ['notes', { kind: 'trash' }], ['note'], ['backlinks']]
       .map((queryKey) => client.invalidateQueries({ queryKey })));
   }
 
   // 그 사이 휴지통에서 나온 메모면 보통 보기 화면으로 다시 읽어 보여 준다.
   async function reread(id: number) {
-    latest.current.invalidate(id);
+    latest.current.invalidate();
     try {
       const note = await getNote({ id, recordView: false });
       const { view, draft } = latest.current;

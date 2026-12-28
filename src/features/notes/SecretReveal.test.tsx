@@ -13,7 +13,7 @@ import { makeSecretMark } from '../../lib/secretMark';
 const state = vi.hoisted(() => ({ body: '', deletedAt: null as number | null, error: vi.fn(), info: vi.fn(), parse: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('../../state/useToasts', () => ({ useToasts: () => ({ showError: state.error, showInfo: state.info }) }));
-vi.mock('../../api/queries', () => ({ useNote: (id: number) => ({ data: {
+vi.mock('../../api/queries', () => ({ useBacklinks: () => ({ data: [] }), useNote: (id: number) => ({ data: {
   id, title: '제목', body: state.body, categories: [], deletedAt: state.deletedAt,
   createdAt: 1, updatedAt: 1, isFavorite: false,
 } }) }));

@@ -8,7 +8,9 @@ import { splitSecretMarks } from '../lib/secretMark';
 import { validateNote } from '../lib/validateNote';
 import { useToasts } from './useToasts';
 
-export type Draft = { session: number; noteId: number | null; categoryId: number | null; title: string; body: string };
+export type Draft = { session: number; noteId: number | null; categoryId: number | null; title: string; body: string;
+  /** 빈 링크로 연 새 메모다. [취소]하면 떠난 메모로 돌아간다. */
+  returns?: boolean };
 type FieldError = { field: 'title' | 'body'; message: string };
 export type DraftControl = {
   draft: Draft | null;
@@ -17,13 +19,13 @@ export type DraftControl = {
   error: FieldError | null;
   confirming: boolean;
   getStatus(): { isDirty: boolean; isSaving: boolean; confirming: boolean };
-  startNew(categoryId: number | null, title?: string): void;
+  startNew(categoryId: number | null, title?: string, returns?: boolean): void;
   startEdit(note: Note): void;
   change(patch: { title?: string; body?: string }): void;
   addSecret(value: string): number | null;
   getSecret(tempId: number): string | undefined;
   save(): Promise<boolean>;
-  cancel(): void;
+  cancel(onDiscarded?: () => void): void;
   guard(action: () => void): void;
   answer(choice: 'save' | 'discard' | 'cancel'): void;
 };
@@ -44,7 +46,7 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
   const original = useRef<Draft | null>(null);
   const originalNote = useRef<Note | null>(null);
   const saving = useRef(false);
-  const pending = useRef<(() => void) | null>(null);
+  const pending = useRef<{ action(): void; afterSave: boolean } | null>(null);
   const session = useRef(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [isSaving, setSaving] = useState(false);
@@ -62,10 +64,10 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
   }
 
   // 채워 준 제목은 고치지 않은 상태로 본다. 바로 취소하면 확인창이 나오지 않는다.
-  function startNew(categoryId: number | null, title = '') {
+  function startNew(categoryId: number | null, title = '', returns = false) {
     if (saving.current) return;
     secrets.current.clear();
-    const value = { session: ++session.current, noteId: null, categoryId, title, body: '' };
+    const value = { session: ++session.current, noteId: null, categoryId, title, body: '', returns };
     original.current = value;
     originalNote.current = null;
     setError(null);
@@ -138,7 +140,8 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
         return false;
       }
       if (newSecrets.length > 0) void cleanOldText().catch((failure: AppError) => showError(failure.message));
-      for (const key of [['sidebar'], ['home'], ['notes'], ['note', note.id], ['search']]) {
+      // 다른 메모의 링크 상태와 가리키는 메모도 달라질 수 있어 메모 전체를 다시 읽게 한다.
+      for (const key of [['sidebar'], ['home'], ['notes'], ['note'], ['backlinks'], ['search']]) {
         void client.invalidateQueries({ queryKey: key });
       }
       replace(null);
@@ -150,24 +153,25 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
     }
   }
 
-  function guard(action: () => void) {
+  // afterSave가 false면 저장 확인에서 [저장]을 골랐을 때는 action을 하지 않는다.
+  function guard(action: () => void, afterSave = true) {
     if (saving.current || pending.current) return;
     if (!current.current) { action(); return; }
     if (!dirty()) { replace(null); onDiscard(); action(); return; }
-    pending.current = action;
+    pending.current = { action, afterSave };
     setConfirming(true);
   }
 
   function answer(choice: 'save' | 'discard' | 'cancel') {
-    const action = pending.current;
-    if (!action) return;
+    const waiting = pending.current;
+    if (!waiting) return;
     pending.current = null;
     setConfirming(false);
-    if (choice === 'discard') { replace(null); onDiscard(); action(); }
-    if (choice === 'save') void save().then((success) => { if (success) action(); });
+    if (choice === 'discard') { replace(null); onDiscard(); waiting.action(); }
+    if (choice === 'save') void save().then((success) => { if (success && waiting.afterSave) waiting.action(); });
   }
 
-  function cancel() { guard(() => {}); }
+  function cancel(onDiscarded: () => void = () => {}) { guard(onDiscarded, false); }
   function getStatus() {
     return { isDirty: dirty(), isSaving: saving.current, confirming: pending.current !== null };
   }

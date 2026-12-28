@@ -100,8 +100,9 @@ export function useRemoveFromCategory() {
 // 휴지통 이동과 복원 뒤에 다시 부를 조회다(08 · 8.7).
 export function useInvalidateMoved() {
   const client = useQueryClient();
-  return (noteId: number) => {
-    for (const key of [['sidebar'], ['home'], ['notes'], ['note', noteId], ['search']]) {
+  return () => {
+    // 다른 메모의 링크 상태와 가리키는 메모도 달라지므로 메모 전체를 다시 읽게 한다.
+    for (const key of [['sidebar'], ['home'], ['notes'], ['note'], ['backlinks'], ['search']]) {
       void client.invalidateQueries({ queryKey: key });
     }
   };

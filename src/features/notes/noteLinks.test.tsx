@@ -190,3 +190,16 @@ it('휴지통 보기의 링크로 메모를 연다', async () => {
   expect(await title('둘째 메모')).toBeTruthy();
   expect(inputs('resolve_note_link')).toEqual([{ target: '둘째 메모', fromId: 20 }]);
 });
+
+// F-27: 기다리는 사이 대화상자가 열리면 결과를 버린다.
+it('대화상자가 열리면 결과를 버린다', async () => {
+  const wait = deferred();
+  state.override.resolve_note_link = () => wait.promise;
+  await start();
+  await press();
+  fireEvent.click(screen.getByRole('button', { name: /설정/ }));
+  await screen.findByRole('dialog');
+  await act(async () => wait.resolve(resolved()));
+  await flush();
+  expect(inputs('get_note').some((input) => input.id === 11)).toBe(false);
+});

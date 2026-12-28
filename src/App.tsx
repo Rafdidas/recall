@@ -45,10 +45,11 @@ function View() {
   const latest = useRef({ view, draft });
   latest.current = { view, draft };
   const search = useRef<SearchControl>(null);
-  const { open, select, create, createTitled, edit } = useNavigation(view, draft, search);
+  const { open, retry, follow, goBack, canGoBack, select, create, createFromLink, cancelEdit, edit } =
+    useNavigation(view, draft, search);
   const blocked = useRef(false);
   const isBlocked = useCallback(() => blocked.current || latest.current.draft.getStatus().confirming, []);
-  const links = useNoteLinks({ view, open, createTitled, isBlocked });
+  const links = useNoteLinks({ view, open: follow, createTitled: createFromLink, isBlocked });
   const selectCategory = useCallback((id: number) => select({ kind: 'category', categoryId: id }), [select]);
   const save = useCallback(() => { void latest.current.draft.save(); }, []);
   const guard = useCallback((action: () => void) => latest.current.draft.guard(action), []);
@@ -116,7 +117,9 @@ function View() {
     guard(action);
   }, [guard, settings.close, links.close, vault.cancel]);
   const focusSearch = useCallback(() => search.current?.focus(), []);
-  useShortcuts({ confirming: draft.confirming, dialogOpen,
+  // 돌아갈 메모가 있고 보기 모드일 때만 [←]와 Alt+←가 동작한다.
+  const back = view.mode === 'view' && canGoBack ? () => { void goBack(); } : undefined;
+  useShortcuts({ confirming: draft.confirming, dialogOpen, back,
     editing: draft.draft !== null, save, create, search: focusSearch,
     remove: view.mode === 'view' && view.noteId !== null ? () => trashDetail(view.noteId!) : undefined });
   useCloseGuard(status, guardClose, showError, whenStateSaved);
@@ -206,9 +209,10 @@ function View() {
           >
             {view.ready ? (
               <DetailPane noteId={view.noteId} mode={view.mode} draft={draft} failure={view.openFailure}
-                onRetry={open} onSelectList={select} onNew={create} onEdit={edit}
+                onRetry={retry} onSelectList={select} onNew={create} onEdit={edit}
                 onEditCategories={editCategories} onTrash={trashDetail}
-                trashControls={trash.controls} onOpenNoteLink={links.openLink} />
+                trashControls={trash.controls} onOpenNoteLink={links.openLink}
+                onOpenBacklink={follow} onBack={back} onCancelEdit={cancelEdit} />
             ) : null}
           </ErrorBoundary>
         }

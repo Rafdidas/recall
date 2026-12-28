@@ -14,7 +14,8 @@ export type AppView = {
   mode: DetailMode;
   openFailure: { id: number; error: AppError } | null;
   selectList(list: ListRef): void;
-  openNote(id: number): Promise<void>;
+  /** 그 메모를 화면에 열었으면 true다. 실패했거나 더 새 요청이 있으면 false다. */
+  openNote(id: number): Promise<boolean>;
   closeNote(noteId: number): void;
   cancelOpen(noteId: number): void;
   closeTrashed(noteId?: number): void;
@@ -144,15 +145,16 @@ export function useAppView(): AppView {
     try {
       const note = await getNote({ id, recordView: true });
       // 이전 요청이 나중에 끝나도 최신 선택을 덮어쓰지 않는다.
-      if (request.current !== seq) return;
+      if (request.current !== seq) return false;
       client.setQueryData(['note', id], note);
       setView((current) => ({
         ...current,
         noteId: id,
         mode: note.deletedAt === null ? 'view' : 'trash',
       }));
+      return true;
     } catch (error) {
-      if (request.current !== seq) return;
+      if (request.current !== seq) return false;
       const appError = error as AppError;
       if (appError.code === 'NOT_FOUND') {
         for (const key of ['sidebar', 'home', 'notes', 'search'])
@@ -164,6 +166,7 @@ export function useAppView(): AppView {
         mode: 'empty',
         openFailure: { id, error: appError },
       }));
+      return false;
     }
   }
   function showNote(note: Note) {

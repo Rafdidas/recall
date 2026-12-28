@@ -57,7 +57,11 @@ it('본문에서만 더블 클릭 편집을 시작한다', () => {
   fireEvent.doubleClick(screen.getByRole('heading', { name: '제목' }));
   fireEvent.doubleClick(screen.getByRole('link', { name: '연결' }));
   expect(edit).not.toHaveBeenCalled();
-  fireEvent.doubleClick(screen.getByText('본문'));
+  // 실제 순서대로 클릭 두 번 뒤에 더블 클릭이 온다.
+  const text = screen.getByText('본문');
+  fireEvent.click(text, { detail: 1 });
+  fireEvent.click(text, { detail: 2 });
+  fireEvent.doubleClick(text);
   expect(edit).toHaveBeenCalledOnce();
 });
 

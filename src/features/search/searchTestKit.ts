@@ -41,6 +41,7 @@ export function setup() {
         trashCount: 0,
       });
     }
+    if (command === 'list_backlinks') return Promise.resolve([]);
     if (command === 'get_home') return Promise.resolve({ favorites: [], frequent: [], totalNotes: 1 });
     if (command === 'list_notes') return Promise.resolve([listed]);
     if (command === 'get_note') {

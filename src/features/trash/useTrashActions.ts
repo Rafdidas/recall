@@ -48,7 +48,7 @@ export function useTrashActions({ view, draft, trashCount, onNoteGone }: {
     }
     showError(GONE);
     detach(id);
-    latest.current.invalidate(id);
+    latest.current.invalidate();
   }
 
   // 상세에서 지웠으면 행이 아니라 목록 영역에 초점을 둔다. 다른 곳으로 옮겨 갔으면 빼앗지 않는다.
@@ -77,7 +77,7 @@ export function useTrashActions({ view, draft, trashCount, onNoteGone }: {
     if (!(await send(id, trashNote))) return;
     if (fromDetail) focusListArea();
     detach(id);
-    latest.current.invalidate(id);
+    latest.current.invalidate();
     showUndo('휴지통으로 옮겼습니다', () => { void restore(id); });
   }
 
@@ -97,7 +97,7 @@ export function useTrashActions({ view, draft, trashCount, onNoteGone }: {
     // 휴지통 보기로 열려 있던 메모만 비운다. 복원한 메모를 열지는 않는다.
     if (view.list.kind === 'trash') view.cancelOpen(id);
     view.closeTrashed(id);
-    latest.current.invalidate(id);
+    latest.current.invalidate();
     showInfo('복원했습니다');
   }
 

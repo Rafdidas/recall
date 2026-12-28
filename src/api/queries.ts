@@ -4,7 +4,7 @@ import { getSidebar } from './categories';
 import { getHome, searchNotes } from './search';
 import { getAppInfo } from './app';
 import { getVaultStatus } from './vault';
-import { getNote, listNotes } from './notes';
+import { getNote, listBacklinks, listNotes } from './notes';
 import type { ListRef } from './types';
 
 export const useSidebar = () => useQuery({ queryKey: ['sidebar'], queryFn: getSidebar });
@@ -31,6 +31,9 @@ export const useNote = (id: number | null) =>
     queryFn: () => getNote({ id: id!, recordView: false }),
     enabled: id !== null,
   });
+
+export const useBacklinks = (id: number) =>
+  useQuery({ queryKey: ['backlinks', id], queryFn: () => listBacklinks({ id }) });
 
 // 결과에 검색어를 함께 담는다. 다음 결과를 기다리며 앞 결과를 보여 줄 때 머리글에 쓴다.
 export const useSearchNotes = (query: string) =>

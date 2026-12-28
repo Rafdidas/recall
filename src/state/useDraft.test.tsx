@@ -49,7 +49,7 @@ it('저장 중 중복 동작을 무시하고 필요한 키를 무효화한다', 
   expect(action).not.toHaveBeenCalled();
   expect(saved).toHaveBeenCalledWith(note);
   expect(invalidate.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([
-    ['sidebar'], ['home'], ['notes'], ['note', 1], ['search'],
+    ['sidebar'], ['home'], ['notes'], ['note'], ['backlinks'], ['search'],
   ]);
 });
 

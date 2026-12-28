@@ -21,7 +21,7 @@ it.each(['edit', 'new'] as const)('조회 중 %s로 전환한다', async (mode) 
   act(() => result.current.showNote(note(1)));
   expect(client.getQueryData(['note', 1])).toEqual(note(1));
   expect(invoke).not.toHaveBeenCalledWith('get_note', expect.anything());
-  let opening!: Promise<void>;
+  let opening!: Promise<boolean>;
   act(() => { opening = result.current.openNote(2); });
   act(() => mode === 'edit' ? result.current.startEdit() : result.current.startNew());
   await act(async () => { finish(note(2)); await opening; });
@@ -70,7 +70,7 @@ it('늦게 도착한 이전 열기와 목록 이동은 상세를 바꾸지 않�
   });
   const { result } = setup();
   await waitFor(() => expect(result.current.ready).toBe(true));
-  let first!: Promise<void>;
+  let first!: Promise<boolean>;
   act(() => {
     first = result.current.openNote(1);
   });
@@ -304,7 +304,7 @@ it('열기 중 목록을 바꾸면 늦게 온 결과는 무시하고 마지막 �
   );
   const { result } = setup();
   await waitFor(() => expect(result.current.ready).toBe(true));
-  let opening!: Promise<void>;
+  let opening!: Promise<boolean>;
   act(() => {
     opening = result.current.openNote(1);
   });

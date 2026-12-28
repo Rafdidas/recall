@@ -14,6 +14,8 @@ export function useShortcuts(options: {
   confirming: boolean; dialogOpen?: boolean; editing: boolean; save(): void; create(): void; search?(): void;
   /** 상세에 보기 모드인 메모가 있을 때 그 메모를 지운다. */
   remove?(): void;
+  /** 돌아갈 메모가 있을 때만 준다(Alt+←). */
+  back?(): void;
 }) {
   const latest = useRef(options);
   latest.current = options;
@@ -27,6 +29,17 @@ export function useShortcuts(options: {
       if (remove && !confirming && !dialogOpen && deletesDetail(event)) {
         event.preventDefault();
         remove();
+        return;
+      }
+      if (event.altKey && event.key === 'ArrowLeft' && !event.ctrlKey && !event.shiftKey && !event.metaKey) {
+        // 편집 모드에서는 편집기의 커서 이동에 쓰도록 그대로 둔다.
+        if (latest.current.editing) return;
+        // 돌아갈 메모가 없어도 WebView의 뒤로 가기는 막는다.
+        event.preventDefault();
+        const target = event.target as HTMLElement;
+        if (event.repeat || confirming || dialogOpen || target.closest?.('input, textarea, [contenteditable="true"]') ||
+          document.querySelector('[role="menu"], [role="dialog"]')) return;
+        latest.current.back?.();
         return;
       }
       if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;

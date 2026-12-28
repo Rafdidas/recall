@@ -10,7 +10,7 @@ import { DetailPane } from './DetailPane';
 const state = vi.hoisted(() => ({ body: '', deletedAt: null as number | null, info: vi.fn(), error: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('../../state/useToasts', () => ({ useToasts: () => ({ showInfo: state.info, showError: state.error }) }));
-vi.mock('../../api/queries', () => ({ useNote: () => ({ data: {
+vi.mock('../../api/queries', () => ({ useBacklinks: () => ({ data: [] }), useNote: () => ({ data: {
   id: 1, title: '제목', body: state.body, categories: [], deletedAt: state.deletedAt,
   createdAt: 1, updatedAt: 1, isFavorite: false,
 } }) }));
@@ -78,6 +78,10 @@ it('칩 더블 클릭은 편집을 열지 않는다', () => {
   showPane(edit);
   fireEvent.doubleClick(screen.getByRole('button', { name: '잠긴 값, 복사' }));
   expect(edit).not.toHaveBeenCalled();
-  fireEvent.doubleClick(screen.getByText(/일반 글자/));
+  // 실제 순서대로 클릭 두 번 뒤에 더블 클릭이 온다.
+  const text = screen.getByText(/일반 글자/);
+  fireEvent.click(text, { detail: 1 });
+  fireEvent.click(text, { detail: 2 });
+  fireEvent.doubleClick(text);
   expect(edit).toHaveBeenCalledOnce();
 });

@@ -6,7 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '../../api/queryClient';
 
 const state = vi.hoisted(() => ({ body: '원문\n내용' }));
-vi.mock('../../api/queries', () => ({ useNote: () => ({ data: {
+vi.mock('../../api/queries', () => ({ useBacklinks: () => ({ data: [] }), useNote: () => ({ data: {
   id: 1, title: '제목', body: state.body, categories: [], deletedAt: null, createdAt: 1, updatedAt: 1,
 } }) }));
 vi.mock('../../components/MarkdownView', () => ({
