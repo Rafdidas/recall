@@ -1,8 +1,10 @@
 pub mod commands;
+pub mod crypto;
 pub mod db;
 pub mod error;
 pub mod logging;
 pub mod models;
+pub mod platform;
 pub mod services;
 pub mod state;
 mod window;
@@ -92,6 +94,9 @@ pub fn run() {
             commands::categories::preview_category_deletion,
             commands::categories::delete_category,
             commands::search::search_notes,
+            commands::vault::get_vault_status,
+            commands::vault::set_recovery_password,
+            commands::vault::unlock_vault,
             commands::app::get_app_state,
             commands::app::save_app_state,
             commands::app::get_app_info,

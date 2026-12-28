@@ -266,10 +266,44 @@ pub struct DeleteCategoryInput {
     pub mode: DeletionMode,
 }
 
+/// 잠금 상태와 잠긴 값 및 자동 백업의 개수다.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultStatus {
+    pub state: &'static str,
+    pub secret_count: i64,
+    pub auto_backup_count: usize,
+}
+
+/// 복구 비밀번호 명령의 입력이다.
+#[derive(Deserialize)]
+pub struct RecoveryPasswordInput {
+    pub password: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// TC-SEC-03 상태와 비밀번호 입력의 JSON 계약을 확인한다.
+    #[test]
+    fn vault_json_contract() {
+        for state in ["notSet", "ready", "needsPassword"] {
+            let status = VaultStatus {
+                state,
+                secret_count: 2,
+                auto_backup_count: 3,
+            };
+            assert_eq!(
+                serde_json::to_value(status).unwrap(),
+                json!({"state": state, "secretCount": 2, "autoBackupCount": 3})
+            );
+        }
+        let input: RecoveryPasswordInput =
+            serde_json::from_value(json!({"password": "examplepassword"})).unwrap();
+        assert_eq!(input.password, "examplepassword");
+    }
 
     // TC-APP-09: 아직 전체 JSON으로 확인하지 않은 결과 타입의 필드와 null을 확인한다.
     #[test]

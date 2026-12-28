@@ -10,13 +10,14 @@ fn open_new_database() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        1
+        2
     );
 }
 
 fn migrations() -> Migrations<'static> {
     Migrations::new(vec![
         M::up(include_str!("../../migrations/0001_init.sql")),
+        M::up(include_str!("../../migrations/0002_secret.sql")),
         M::up("CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;"),
     ])
 }
@@ -43,7 +44,7 @@ fn persists() {
         assert_eq!(
             c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 .unwrap(),
-            1
+            2
         );
     }
     assert!(!dir.path().join("backups").exists());
@@ -97,11 +98,11 @@ fn backup_before_upgrade() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("recall.db");
     insert(&open(&path, NOW).unwrap());
-    let c = open_with(&path, &migrations(), 2, NOW).unwrap();
+    let c = open_with(&path, &migrations(), 3, NOW).unwrap();
     assert_eq!(
         c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        2
+        3
     );
     let backup = std::fs::read_dir(dir.path().join("backups"))
         .unwrap()
@@ -113,7 +114,7 @@ fn backup_before_upgrade() {
     assert_eq!(
         b.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        1
+        2
     );
     assert_eq!(
         b.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0))
@@ -129,14 +130,14 @@ fn backup_failure_preserves_data() {
     insert(&open(&path, NOW).unwrap());
     std::fs::write(dir.path().join("backups"), b"x").unwrap();
     assert_eq!(
-        open_with(&path, &migrations(), 2, NOW).unwrap_err(),
+        open_with(&path, &migrations(), 3, NOW).unwrap_err(),
         OpenError::BackupFailed
     );
     let c = Connection::open(path).unwrap();
     assert_eq!(
         c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        1
+        2
     );
     assert_eq!(
         c.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0))
@@ -204,17 +205,18 @@ fn migration_failure_rolls_back() {
     initial(&path);
     let m = Migrations::new(vec![
         M::up(include_str!("../../migrations/0001_init.sql")),
+        M::up(include_str!("../../migrations/0002_secret.sql")),
         M::up("CREATE TABLE x (id INTEGER); INVALID SQL;"),
     ]);
     assert_eq!(
-        open_with(&path, &m, 2, NOW).unwrap_err(),
+        open_with(&path, &m, 3, NOW).unwrap_err(),
         OpenError::MigrationFailed
     );
     let c = Connection::open(path).unwrap();
     assert_eq!(
         c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
             .unwrap(),
-        1
+        2
     );
     assert_eq!(
         c.query_row("SELECT count(*) FROM note", [], |r| r.get::<_, i64>(0))
@@ -291,4 +293,44 @@ fn six_backups() {
         .collect();
     assert_eq!(names.len(), 5);
     assert!(names.iter().all(|name| !name.starts_with("recall-v10-")));
+}
+
+/// TC-SEC-09 버전 1의 메모와 분류를 백업하고 버전 2로 올린다.
+#[test]
+fn upgrade_v1_preserves_notes_and_categories() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("recall.db");
+    let mut old = Connection::open(&path).unwrap();
+    Migrations::new(vec![M::up(include_str!("../../migrations/0001_init.sql"))])
+        .to_latest(&mut old)
+        .unwrap();
+    insert(&old);
+    old.execute(
+        "INSERT INTO category(name, created_at, updated_at) VALUES (?1, 1, 1)",
+        ["분류"],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO note_category(note_id, category_id, created_at) VALUES (1, 1, 1)",
+        [],
+    )
+    .unwrap();
+    drop(old);
+    let upgraded = open(&path, NOW).unwrap();
+    let backup_path = std::fs::read_dir(dir.path().join("backups"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let backup = Connection::open(backup_path).unwrap();
+    for (conn, version) in [(&upgraded, 2), (&backup, 1)] {
+        assert_eq!(
+            conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+                .unwrap(),
+            version
+        );
+        let row: (String, String, String) = conn.query_row("SELECT note.title, note.body, category.name FROM note JOIN note_category ON note.id = note_category.note_id JOIN category ON category.id = note_category.category_id", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        assert_eq!(row, ("예시".into(), "검색내용".into(), "분류".into()));
+    }
 }

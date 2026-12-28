@@ -26,6 +26,12 @@ pub(crate) const EXPORT_OTHER: &str = "내보내지 못했습니다. 다른 위�
 /// 화면에 안전한 코드와 한국어 문구를 전달하는 오류다.
 #[derive(Debug, Error)]
 pub enum AppError {
+    #[error("복구 비밀번호가 필요합니다")]
+    VaultLocked,
+    #[error("복구 비밀번호가 맞지 않습니다")]
+    WrongPassword,
+    #[error("비밀번호를 잠그지 못했습니다. 다시 시도해 주세요")]
+    VaultFailed,
     #[error("{message}")]
     Validation {
         message: String,
@@ -54,6 +60,9 @@ pub enum AppError {
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (code, field) = match self {
+            Self::VaultLocked => ("VAULT_LOCKED", None),
+            Self::WrongPassword => ("WRONG_PASSWORD", None),
+            Self::VaultFailed => ("VAULT_FAILED", None),
             Self::Validation { field, .. } => ("VALIDATION", *field),
             Self::DuplicateName => ("DUPLICATE_NAME", None),
             Self::InvalidMove => ("INVALID_MOVE", None),
@@ -113,6 +122,33 @@ pub fn open_error_message(error: &OpenError) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// TC-SEC-06 잠금 관련 오류의 코드와 문구를 확인한다.
+    #[test]
+    fn vault_error_json() {
+        for (error, code, message) in [
+            (
+                AppError::VaultLocked,
+                "VAULT_LOCKED",
+                "복구 비밀번호가 필요합니다",
+            ),
+            (
+                AppError::WrongPassword,
+                "WRONG_PASSWORD",
+                "복구 비밀번호가 맞지 않습니다",
+            ),
+            (
+                AppError::VaultFailed,
+                "VAULT_FAILED",
+                "비밀번호를 잠그지 못했습니다. 다시 시도해 주세요",
+            ),
+        ] {
+            assert_eq!(
+                serde_json::to_value(error).unwrap(),
+                serde_json::json!({"code": code, "message": message, "field": null})
+            );
+        }
+    }
 
     // TC-APP-09: 기존 전체 JSON 확인에 빠진 오류 코드와 문구 및 null 필드를 확인한다.
     #[test]

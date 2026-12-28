@@ -3,6 +3,7 @@ pub mod categories;
 pub mod home;
 pub mod notes;
 pub mod search;
+pub mod vault;
 
 use crate::error::AppError;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,6 +20,7 @@ pub fn now_ms() -> i64 {
 fn log_failure(command: &str, error: &AppError) {
     let (code, sqlite_code) = match error {
         AppError::Internal(_, sqlite_code) => ("INTERNAL", *sqlite_code),
+        AppError::VaultFailed => ("VAULT_FAILED", None),
         AppError::OpenFailed => ("OPEN_FAILED", None),
         AppError::ExportFailed(_) => ("EXPORT_FAILED", None),
         _ => return,

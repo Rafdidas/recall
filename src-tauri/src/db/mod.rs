@@ -3,17 +3,21 @@ pub mod categories;
 pub mod home;
 pub mod notes;
 pub mod search;
+pub mod vault;
 
 use chrono::{Local, TimeZone};
 use rusqlite::{config::DbConfig, Connection, ErrorCode};
 use rusqlite_migration::{Migrations, M};
 use std::path::{Path, PathBuf};
 
-const LATEST_VERSION: i64 = 1;
+const LATEST_VERSION: i64 = 2;
 
 // 앱과 메모리 테스트가 같은 스키마를 사용하게 한다.
 fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(include_str!("../../migrations/0001_init.sql"))])
+    Migrations::new(vec![
+        M::up(include_str!("../../migrations/0001_init.sql")),
+        M::up(include_str!("../../migrations/0002_secret.sql")),
+    ])
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -149,7 +153,7 @@ fn backup(conn: &Connection, path: &Path, version: i64, now: i64) -> Result<(), 
     Ok(())
 }
 // 지정된 이름만 정리 대상으로 삼고 버전이 아닌 날짜로 순서를 정한다.
-fn backup_date(name: &str) -> Option<&str> {
+pub(crate) fn backup_date(name: &str) -> Option<&str> {
     let tail = name.strip_prefix("recall-v")?.strip_suffix(".db")?;
     let (version, date) = tail.split_once('-')?;
     if version.is_empty() || !version.bytes().all(|b| b.is_ascii_digit()) || date.len() != 15 {
