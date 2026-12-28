@@ -32,7 +32,7 @@ pub fn search_notes(conn: &Connection, input: SearchInput) -> Result<SearchResul
             let snippet = if row.in_title {
                 None
             } else {
-                Some(make_snippet(&row.body, query))
+                Some(make_snippet(&super::secrets::mask(&row.body), query))
             };
             SearchResultItem {
                 note: row.note,

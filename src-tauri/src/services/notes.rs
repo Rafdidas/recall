@@ -54,8 +54,13 @@ pub fn create_note(
     now: i64,
 ) -> Result<Note, AppError> {
     let title = validate(&input.title, &input.body)?;
+    super::secrets::validate(&input.body, &input.new_secrets)?;
     let tx = conn.transaction()?;
     let id = db::notes::insert(&tx, &title, &input.body, now)?;
+    let body = super::secrets::save(&tx, id, &input.body, "", &input.new_secrets, now)?;
+    if body != input.body {
+        db::notes::update(&tx, id, &title, &body, now)?;
+    }
     if let Some(category_id) = input.category_id {
         if db::categories::exists(&tx, category_id)? {
             db::notes::link_category(&tx, id, category_id, now)?;
@@ -74,10 +79,19 @@ pub fn update_note(
     now: i64,
 ) -> Result<Note, AppError> {
     let title = validate(&input.title, &input.body)?;
+    super::secrets::validate(&input.body, &input.new_secrets)?;
     let tx = conn.transaction()?;
     let mut note = active_note(&tx, input.id, SAVE_NOT_FOUND, SAVE_IN_TRASH)?;
-    if note.title != title || note.body != input.body {
-        db::notes::update(&tx, input.id, &title, &input.body, now.max(note.created_at))?;
+    if note.title != title || note.body != input.body || !input.new_secrets.is_empty() {
+        let body = super::secrets::save(
+            &tx,
+            input.id,
+            &input.body,
+            &note.body,
+            &input.new_secrets,
+            now,
+        )?;
+        db::notes::update(&tx, input.id, &title, &body, now.max(note.created_at))?;
         note =
             read_note(&tx, input.id)?.ok_or_else(|| AppError::Internal(INTERNAL.into(), None))?;
     }
@@ -180,6 +194,7 @@ pub fn delete_note_permanently(conn: &mut Connection, id: i64) -> Result<(), App
     if note.deleted_at.is_none() {
         return Err(AppError::NoteNotInTrash);
     }
+    db::secrets::delete_note(&tx, id)?;
     db::notes::delete_views(&tx, id)?;
     db::notes::delete_links(&tx, id)?;
     if db::notes::delete_trashed(&tx, id)? != 1 {
@@ -192,6 +207,7 @@ pub fn delete_note_permanently(conn: &mut Connection, id: i64) -> Result<(), App
 /// 외래 키 순서대로 휴지통 전체를 삭제하고 메모 삭제 수를 반환한다.
 pub fn empty_trash(conn: &mut Connection) -> Result<EmptyTrashResult, AppError> {
     let tx = conn.transaction()?;
+    db::secrets::delete_trash(&tx)?;
     db::notes::delete_trash_views(&tx)?;
     db::notes::delete_trash_links(&tx)?;
     let deleted_count = db::notes::delete_all_trashed(&tx)?;

@@ -3,6 +3,7 @@ pub mod categories;
 pub mod home;
 pub mod notes;
 pub mod search;
+pub mod secrets;
 pub mod vault;
 
 use chrono::{Local, TimeZone};

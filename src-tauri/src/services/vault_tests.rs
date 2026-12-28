@@ -81,6 +81,7 @@ fn locked_does_not_affect_notes() {
             title: "가나다".into(),
             body: "검색내용".into(),
             category_id: None,
+            new_secrets: vec![],
         },
         1,
     )

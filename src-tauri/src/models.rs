@@ -133,20 +133,46 @@ pub struct OpenExternalUrlInput {
     pub url: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateNoteInput {
     pub title: String,
     pub body: String,
     pub category_id: Option<i64>,
+    pub new_secrets: Vec<NewSecret>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateNoteInput {
     pub id: i64,
     pub title: String,
     pub body: String,
+    pub new_secrets: Vec<NewSecret>,
+}
+
+/// 저장 전의 값은 사용 후 메모리에서 지운다.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewSecret {
+    pub temp_id: i64,
+    pub value: String,
+}
+
+/// 값 하나만 화면에 반환한다.
+#[derive(Serialize)]
+pub struct RevealedSecret {
+    pub value: String,
+}
+impl Drop for NewSecret {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+impl Drop for RevealedSecret {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -488,18 +514,15 @@ mod tests {
         ] {
             assert_eq!(serde_json::to_value(list).unwrap(), value);
         }
-        let create: CreateNoteInput =
-            serde_json::from_value(json!({"title":"t","body":"","categoryId":null})).unwrap();
-        assert_eq!(
-            serde_json::to_value(create).unwrap(),
-            json!({"title":"t","body":"","categoryId":null})
-        );
+        let create: CreateNoteInput = serde_json::from_value(
+            json!({"title":"t","body":"","categoryId":null,"newSecrets":[]}),
+        )
+        .unwrap();
+        assert!(create.new_secrets.is_empty());
         let update: UpdateNoteInput =
-            serde_json::from_value(json!({"id":1,"title":"t","body":"b"})).unwrap();
-        assert_eq!(
-            serde_json::to_value(update).unwrap(),
-            json!({"id":1,"title":"t","body":"b"})
-        );
+            serde_json::from_value(json!({"id":1,"title":"t","body":"b","newSecrets":[]})).unwrap();
+        assert!(update.new_secrets.is_empty());
+        assert!(serde_json::from_value::<CreateNoteInput>(json!({"title":"t","body":""})).is_err());
         let get: GetNoteInput = serde_json::from_value(json!({"id":1,"recordView":false})).unwrap();
         assert_eq!(
             serde_json::to_value(get).unwrap(),

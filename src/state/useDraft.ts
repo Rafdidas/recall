@@ -93,8 +93,8 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
       let note: Note;
       try {
         note = value.noteId === null
-          ? await createNote({ title: value.title, body: value.body, categoryId: value.categoryId })
-          : await updateNote({ id: value.noteId, title: value.title, body: value.body });
+          ? await createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets: [] })
+          : await updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets: [] });
       } catch (caught) {
         const failure = caught as AppError;
         if (failure.code === 'VALIDATION' && (failure.field === 'title' || failure.field === 'body')) {

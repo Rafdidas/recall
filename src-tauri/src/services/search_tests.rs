@@ -173,6 +173,7 @@ fn trash_restore_and_index_updates() {
             id,
             title: "제목".into(),
             body: "새단어".into(),
+            new_secrets: vec![],
         },
         3,
     )

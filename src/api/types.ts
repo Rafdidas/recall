@@ -50,3 +50,5 @@ export type ErrorCode =
   | 'EXPORT_FAILED'
   | 'INTERNAL';
 export type AppError = { code: ErrorCode; message: string; field: string | null };
+
+export type NewSecret = { tempId: number; value: string };

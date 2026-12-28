@@ -104,7 +104,7 @@ it('검색 중 새 메모', async () => {
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '새 글' } });
   await click(screen.getByRole('button', { name: /저장/ }));
   await wait();
-  expect(inputs('create_note')).toEqual([{ title: '새 글', body: '', categoryId: null }]);
+  expect(inputs('create_note')).toEqual([{ title: '새 글', body: '', categoryId: null, newSecrets: [] }]);
   expect(box().value).toBe('api');
   expect(inputs('search_notes').length).toBeGreaterThan(searches);
 });
@@ -115,7 +115,7 @@ it('검색 중이 아니면 새 메모는 지금 분류에 넣는다', async () 
   await click(screen.getByRole('button', { name: '새 메모' }));
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '새 글' } });
   await click(screen.getByRole('button', { name: /저장/ }));
-  expect(inputs('create_note')).toEqual([{ title: '새 글', body: '', categoryId: 1 }]);
+  expect(inputs('create_note')).toEqual([{ title: '새 글', body: '', categoryId: 1, newSecrets: [] }]);
 });
 
 // 휴지통을 보다가 검색해서 연 메모도 보통 메모다.

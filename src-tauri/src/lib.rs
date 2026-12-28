@@ -64,6 +64,9 @@ fn prepare_database(app: &tauri::App, title: &str) -> bool {
     if services::home::prune_views(&conn, now).is_err() {
         tracing::error!("열람 기록 정리 실패");
     }
+    if services::secrets::delete_detached(&conn).is_err() {
+        tracing::error!("분리된 잠긴 값 정리 실패");
+    }
     app.manage(state::AppState {
         db: Mutex::new(conn),
         db_path: path,
@@ -94,6 +97,7 @@ pub fn run() {
             commands::categories::preview_category_deletion,
             commands::categories::delete_category,
             commands::search::search_notes,
+            commands::secrets::reveal_secret,
             commands::vault::get_vault_status,
             commands::vault::set_recovery_password,
             commands::vault::unlock_vault,

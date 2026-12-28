@@ -280,7 +280,7 @@ it('분류에서 저장할 때 분류를 기억하고 저장한 메모를 재열
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '작성 중' } });
   fireEvent.click(screen.getByRole('button', { name: /저장 Ctrl/ }));
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
-    input: { title: '작성 중', body: '', categoryId: 2 },
+    input: { title: '작성 중', body: '', categoryId: 2, newSecrets: [] },
   }));
   expect(await screen.findByText('첫 줄 둘째 줄')).toBeTruthy();
   expect(vi.mocked(invoke).mock.calls.filter(([command, args]) => command === 'get_note' &&
@@ -304,7 +304,7 @@ it.each(['home', 'trash'] as const)('%s에서 분류 없이 저장한다', async
   fireEvent.change(screen.getByLabelText('제목'), { target: { value: '새 제목' } });
   fireEvent.click(screen.getByRole('button', { name: /저장 Ctrl/ }));
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
-    input: { title: '새 제목', body: '', categoryId: null },
+    input: { title: '새 제목', body: '', categoryId: null, newSecrets: [] },
   }));
 });
 
@@ -334,7 +334,7 @@ it.each(['메모', '목록', '새 메모'] as const)('%s 이동의 확인 선택
   move();
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장' }));
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('create_note', {
-    input: { title: '원래 초안', body: '', categoryId: null },
+    input: { title: '원래 초안', body: '', categoryId: null, newSecrets: [] },
   }));
   if (destination === '새 메모') {
     await waitFor(() => expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe(''));

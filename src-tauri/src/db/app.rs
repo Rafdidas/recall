@@ -2,6 +2,7 @@ use rusqlite::{Connection, OptionalExtension};
 
 /// 저장할 수 있는 화면 상태 키를 제한한다.
 pub enum StateKey {
+    CleanupPending,
     LastList,
     LastNoteId,
 }
@@ -10,6 +11,7 @@ impl StateKey {
     /// DB에 저장하는 키 이름을 돌려준다.
     pub fn as_str(&self) -> &'static str {
         match self {
+            Self::CleanupPending => "cleanup_pending",
             Self::LastList => "last_list",
             Self::LastNoteId => "last_note_id",
         }

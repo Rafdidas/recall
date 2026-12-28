@@ -26,6 +26,7 @@ fn create(
             title: title.into(),
             body: body.into(),
             category_id,
+            new_secrets: vec![],
         },
         now,
     )
@@ -44,6 +45,7 @@ fn update(
             id,
             title: title.into(),
             body: body.into(),
+            new_secrets: vec![],
         },
         now,
     )

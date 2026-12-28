@@ -1,11 +1,11 @@
 // 메모와 휴지통 명령을 호출한다.
 import { call } from './client';
-import type { ListRef, Note, NoteSummary } from './types';
+import type { ListRef, NewSecret, Note, NoteSummary } from './types';
 
-export const createNote = (input: { title: string; body: string; categoryId: number | null }) =>
+export const createNote = (input: { title: string; body: string; categoryId: number | null; newSecrets: NewSecret[] }) =>
   call<Note>('create_note', input);
 
-export const updateNote = (input: { id: number; title: string; body: string }) =>
+export const updateNote = (input: { id: number; title: string; body: string; newSecrets: NewSecret[] }) =>
   call<Note>('update_note', input);
 
 export const getNote = (input: { id: number; recordView: boolean }) =>

@@ -28,6 +28,8 @@ pub(crate) const EXPORT_OTHER: &str = "내보내지 못했습니다. 다른 위�
 pub enum AppError {
     #[error("복구 비밀번호가 필요합니다")]
     VaultLocked,
+    #[error("이 값을 열 수 없습니다. 메모의 다른 내용은 그대로 있습니다")]
+    SecretUnreadable,
     #[error("복구 비밀번호가 맞지 않습니다")]
     WrongPassword,
     #[error("비밀번호를 잠그지 못했습니다. 다시 시도해 주세요")]
@@ -60,6 +62,7 @@ pub enum AppError {
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (code, field) = match self {
+            Self::SecretUnreadable => ("SECRET_UNREADABLE", None),
             Self::VaultLocked => ("VAULT_LOCKED", None),
             Self::WrongPassword => ("WRONG_PASSWORD", None),
             Self::VaultFailed => ("VAULT_FAILED", None),
@@ -123,10 +126,15 @@ pub fn open_error_message(error: &OpenError) -> &'static str {
 mod tests {
     use super::*;
 
-    /// TC-SEC-06 잠금 관련 오류의 코드와 문구를 확인한다.
+    /// TC-SEC-06, 19 잠금 관련 오류의 코드와 문구를 확인한다.
     #[test]
     fn vault_error_json() {
         for (error, code, message) in [
+            (
+                AppError::SecretUnreadable,
+                "SECRET_UNREADABLE",
+                "이 값을 열 수 없습니다. 메모의 다른 내용은 그대로 있습니다",
+            ),
             (
                 AppError::VaultLocked,
                 "VAULT_LOCKED",

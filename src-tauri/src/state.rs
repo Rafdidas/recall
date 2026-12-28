@@ -38,6 +38,7 @@ mod tests {
                 title: "제목".into(),
                 body: "본문".into(),
                 category_id: None,
+                new_secrets: vec![],
             },
             1,
         )
