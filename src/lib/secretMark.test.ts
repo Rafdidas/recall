@@ -13,3 +13,11 @@ it('표시의 숫자와 경계를 구별한다', () => {
   expect(hasSavedSecret(makeSecretMark(1))).toBe(true);
   expect(hasSavedSecret(makeSecretMark(1))).toBe(true);
 });
+
+// TC-SEC-34: 임시 표시는 저장 표시와 같은 번호 범위를 사용한다.
+it('임시 표시 번호를 검사한다', async () => {
+  const { makeTempMark, splitSecretMarks } = await import('./secretMark');
+  expect(splitSecretMarks(makeTempMark(123))[0]).toMatchObject({ kind: 'temp', id: 123 });
+  expect(() => makeTempMark(0)).toThrow(RangeError);
+  expect(() => makeTempMark(Number.MAX_SAFE_INTEGER)).toThrow(RangeError);
+});

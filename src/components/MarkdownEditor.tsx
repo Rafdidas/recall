@@ -5,10 +5,11 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@
 import { indentUnit } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
 import { editorLanguage } from '../lib/editorLanguages';
+import { secretEditor } from '../lib/secretEditor';
 import { editorTheme } from '../lib/editorTheme';
 
 export type MarkdownEditorHandle = { view: EditorView };
-type Props = { initialValue: string; readOnly: boolean; onChange(value: string): void; autoFocus?: boolean };
+type Props = { initialValue: string; readOnly: boolean; onChange(value: string): void; autoFocus?: boolean; hasSecretValue?(tempId: number): boolean; onUnknownSecret?(): void };
 
 function scrollIndent(command: StateCommand): StateCommand {
   return ({ state, dispatch }) => command({ state, dispatch: (transaction) => {
@@ -17,14 +18,18 @@ function scrollIndent(command: StateCommand): StateCommand {
 }
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function MarkdownEditor(
-  { initialValue, readOnly, onChange, autoFocus }, ref,
+  { initialValue, readOnly, onChange, autoFocus, hasSecretValue, onUnknownSecret }, ref,
 ) {
   const parent = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const latestChange = useRef(onChange);
+  const latestHasSecretValue = useRef(hasSecretValue);
+  const latestUnknownSecret = useRef(onUnknownSecret);
   const initial = useRef({ value: initialValue, readOnly, autoFocus });
   const editable = useRef(new Compartment()).current;
   latestChange.current = onChange;
+  latestHasSecretValue.current = hasSecretValue;
+  latestUnknownSecret.current = onUnknownSecret;
   useImperativeHandle(ref, () => ({ get view() { return editor.current!; } }), []);
 
   useEffect(() => {
@@ -32,7 +37,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     const view = new EditorView({
       parent: parent.current,
       state: EditorState.create({ doc: initial.current.value, extensions: [
-        history(),
+        history(), secretEditor({
+          hasValue: (id) => latestHasSecretValue.current?.(id) ?? false,
+          onUnknownSecret: () => latestUnknownSecret.current?.(),
+        }),
         keymap.of([
           { key: 'Tab', run: (target) => {
             if (target.state.readOnly) return false;

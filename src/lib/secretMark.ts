@@ -17,14 +17,19 @@ export function splitSecretMarks(text: string): SecretPart[] {
   return parts;
 }
 
-// 번호로 저장된 자리 표시를 만든다.
-export function makeSecretMark(id: number): string {
+// 시작 글자와 번호로 자리 표시를 만든다.
+function makeMark(id: number, start: number): string {
   if (!Number.isSafeInteger(id) || id < 1 || id > 999999999999999) {
     throw new RangeError('잘못된 번호');
   }
   const digits = Array.from(String(id), (digit) => String.fromCodePoint(0x10ff10 + Number(digit))).join('');
-  return String.fromCodePoint(0x10ff00) + digits + String.fromCodePoint(0x10ff0f);
+  return String.fromCodePoint(start) + digits + String.fromCodePoint(0x10ff0f);
 }
+
+// 번호로 저장된 자리 표시를 만든다.
+export const makeSecretMark = (id: number) => makeMark(id, 0x10ff00);
+// 번호로 저장 전의 임시 표시를 만든다.
+export const makeTempMark = (id: number) => makeMark(id, 0x10ff01);
 
 // 자리 표시를 복사용 가림 글자로 바꾼다.
 export const maskSecretMarks = (text: string) =>

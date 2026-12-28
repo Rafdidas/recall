@@ -169,6 +169,7 @@ code, pre, .cm-editor { font-family: "Cascadia Mono", Consolas, "D2Coding", "Mal
 }
 
 .secret-chip { display: inline-block; max-width: 100%; text-align: left; padding-inline: 0.3em; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--card); font-family: "Cascadia Mono", Consolas, "D2Coding", "Malgun Gothic", monospace; cursor: pointer; }
+.secret-chip-editor { cursor: default; }
 .secret-chip:hover { border-color: var(--foreground); }
 .secret-chip-text { position: relative; display: inline; }
 .secret-chip-value { user-select: none; white-space: pre-wrap; overflow-wrap: anywhere; }
