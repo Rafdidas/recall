@@ -4,6 +4,8 @@ import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
+import { closeCompletion } from '@codemirror/autocomplete';
+import { noteLinkComplete, type TitleChoice } from '../lib/noteLinkComplete';
 import { editorLanguage } from '../lib/editorLanguages';
 import { secretEditor } from '../lib/secretEditor';
 import { editorTheme } from '../lib/editorTheme';
@@ -18,6 +20,8 @@ type Props = {
   onUnknownSecret?(): void;
   onLock?(): void;
   onSelectionChange?(hasSelection: boolean): void;
+  /** [[ 뒤에 보일 메모를 찾는다. 없으면 목록을 띄우지 않는다. */
+  searchTitles?(query: string): Promise<TitleChoice[]>;
 };
 
 function scrollIndent(command: StateCommand): StateCommand {
@@ -27,7 +31,7 @@ function scrollIndent(command: StateCommand): StateCommand {
 }
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function MarkdownEditor(
-  { initialValue, readOnly, onChange, autoFocus, hasSecretValue, onUnknownSecret, onLock, onSelectionChange }, ref,
+  { initialValue, readOnly, onChange, autoFocus, hasSecretValue, onUnknownSecret, onLock, onSelectionChange, searchTitles }, ref,
 ) {
   const parent = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
@@ -36,6 +40,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
   const latestUnknownSecret = useRef(onUnknownSecret);
   const latestLock = useRef(onLock);
   const latestSelectionChange = useRef(onSelectionChange);
+  const latestSearchTitles = useRef(searchTitles);
   const initial = useRef({ value: initialValue, readOnly, autoFocus });
   const editable = useRef(new Compartment()).current;
   latestChange.current = onChange;
@@ -43,6 +48,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
   latestUnknownSecret.current = onUnknownSecret;
   latestLock.current = onLock;
   latestSelectionChange.current = onSelectionChange;
+  latestSearchTitles.current = searchTitles;
   useImperativeHandle(ref, () => ({ get view() { return editor.current!; } }), []);
 
   useEffect(() => {
@@ -72,6 +78,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
         ]),
         indentUnit.of('  '), EditorView.lineWrapping, highlightActiveLine(),
         markdown({ codeLanguages: editorLanguage }), editorTheme,
+        noteLinkComplete((query) => latestSearchTitles.current?.(query) ?? null),
         editable.of([
           EditorState.readOnly.of(initial.current.readOnly), EditorView.editable.of(!initial.current.readOnly),
         ]),
@@ -94,6 +101,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(function M
     editor.current?.dispatch({ effects: editable.reconfigure([
       EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly),
     ]) });
+    // 저장을 시작하면 열린 제목 목록을 닫는다.
+    if (readOnly && editor.current) closeCompletion(editor.current);
   }, [editable, readOnly]);
   return <div ref={parent} />;
 });

@@ -5,6 +5,10 @@ import { VaultProvider } from '../vault/VaultProvider';
 import type { ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NoteEditor } from './NoteEditor';
+import { EditorView } from '@codemirror/view';
+import { invoke } from '@tauri-apps/api/core';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 const render = (element: ReactElement) => testingRender(element, { wrapper: ({ children }) =>
   <QueryClientProvider client={createQueryClient()}><VaultProvider>{children}</VaultProvider></QueryClientProvider> });
@@ -96,4 +100,20 @@ it('좁은 도구 줄 규칙을 지정한다', () => {
   const shortcut = screen.getByText('Ctrl+S');
   expect(shortcut.classList.contains('sr-only')).toBe(true);
   expect(shortcut.classList.contains('@min-[440px]:not-sr-only')).toBe(true);
+});
+
+// TC-LINK-29: 편집 중인 메모 번호를 excludeId로 넘긴다. 새 메모는 null이다.
+it.each([null, 7])('제목 찾기에 excludeId %j 를 보낸다', async (noteId) => {
+  vi.useFakeTimers();
+  vi.mocked(invoke).mockResolvedValue([]);
+  try {
+    render(<NoteEditor draft={{ session: 1, noteId, categoryId: null, title: '제목', body: '' }} isSaving={false}
+      error={null} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} addSecret={vi.fn()} getSecret={vi.fn()} />);
+    const view = EditorView.findFromDOM(screen.getByLabelText('본문'))!;
+    act(() => { view.dispatch(view.state.update(view.state.replaceSelection('[[예'), { userEvent: 'input.type' })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(invoke).toHaveBeenCalledWith('search_titles', { input: { query: '예', excludeId: noteId } });
+  } finally {
+    vi.useRealTimers();
+  }
 });

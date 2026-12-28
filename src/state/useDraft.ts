@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createNote, updateNote } from '../api/notes';
 import { cleanOldText } from '../api/secrets';
-import type { AppError, Note } from '../api/types';
+import type { AppError, LinkChange, Note, UpdateNoteResult } from '../api/types';
 import { useVault } from '../features/vault/VaultProvider';
 import { splitSecretMarks } from '../lib/secretMark';
 import { validateNote } from '../lib/validateNote';
@@ -32,6 +32,14 @@ export type DraftControl = {
 
 let nextSecretId = 0;
 
+// 제목을 바꾼 저장에서 다른 메모의 링크를 어떻게 했는지 알리는 문구. 알릴 것이 없으면 null이다.
+function linkChangeMessage(change: LinkChange) {
+  if (change.kind === 'changed') return `메모 ${change.count}개의 링크도 바꿨습니다`;
+  if (change.kind === 'duplicateTitle') return '같은 제목의 메모가 더 있어 링크는 바꾸지 않았습니다';
+  if (change.kind === 'unlinkableTitle') return '이 제목은 링크로 적을 수 없어 다른 메모의 링크는 바꾸지 않았습니다';
+  return null;
+}
+
 function equalDraft(a: Draft, b: Draft) {
   return a.title.trim() === b.title.trim() &&
     a.body.replace(/\r\n/g, '\n') === b.body.replace(/\r\n/g, '\n');
@@ -39,7 +47,7 @@ function equalDraft(a: Draft, b: Draft) {
 
 export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): DraftControl {
   const client = useQueryClient();
-  const { showError } = useToasts();
+  const { showError, showInfo } = useToasts();
   const { run } = useVault();
   const secrets = useRef(new Map<number, string>());
   const current = useRef<Draft | null>(null);
@@ -118,13 +126,14 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
         if (part.kind === 'temp' && part.id !== undefined && secrets.current.has(part.id)) ids.add(part.id);
       }
       const newSecrets = Array.from(ids, (tempId) => ({ tempId, value: secrets.current.get(tempId)! }));
-      let note: Note;
+      let saved: UpdateNoteResult;
       try {
-        const result = await run(async () => value.noteId === null
-          ? createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets })
-          : (await updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets })).note);
+        const result = await run(async (): Promise<UpdateNoteResult> => value.noteId === null
+          ? { note: await createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets }),
+            linkChange: { kind: 'none' } }
+          : updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets }));
         if (result.status === 'cancelled') return false;
-        note = result.value;
+        saved = result.value;
       } catch (caught) {
         const failure = caught as AppError;
         if (failure.code === 'VALIDATION' && (failure.field === 'title' || failure.field === 'body')) {
@@ -145,7 +154,9 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
         void client.invalidateQueries({ queryKey: key });
       }
       replace(null);
-      onSaved(note);
+      onSaved(saved.note);
+      const message = linkChangeMessage(saved.linkChange);
+      if (message) showInfo(message);
       return true;
     } finally {
       saving.current = false;

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { searchTitles } from '../../api/notes';
 import { EditorToolbar } from '../../components/EditorToolbar';
 import { MarkdownEditor, type MarkdownEditorHandle } from '../../components/MarkdownEditor';
 import { Button } from '../../components/motion/button/base';
@@ -102,6 +103,7 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
           onUnknownSecret={() => showError('붙여 넣은 잠긴 값을 찾을 수 없습니다. 지우고 다시 입력해 주세요')}
           onLock={() => void lock()}
           onSelectionChange={setHasSelection}
+          searchTitles={(query) => searchTitles({ query, excludeId: draft.noteId })}
         />
       </EditorContextMenu>
       {error?.field === 'body' ? (

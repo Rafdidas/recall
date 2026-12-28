@@ -11,7 +11,7 @@ const commands = [
   { label: 'H2', description: '소제목 2', command: heading2 },
   { label: 'H3', description: '소제목 3', command: heading3 },
   { label: '코드 블록', description: '코드 블록', command: codeBlock, Icon: Code },
-  { label: '링크', description: '링크', command: link, Icon: Link },
+  { label: '링크', description: '웹 링크 (메모는 [[ 를 입력)', command: link, Icon: Link },
 ];
 // 도구 줄 버튼은 좁은 창에서도 줄바꿈되거나 눌려 줄어들지 않는다.
 const BUTTON_CLASS = `${FOCUS_RING} shrink-0 whitespace-nowrap`;

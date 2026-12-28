@@ -267,3 +267,51 @@ it('저장 후 콜백 오류를 저장 오류로 취급하지 않는다', async 
   expect(result.current.draft.isSaving).toBe(false);
   expect(result.current.toasts.some((toast) => toast.message === '전환 실패')).toBe(false);
 });
+
+// TC-LINK-33: 저장 결과의 linkChange에 따라 알림을 띄우거나 띄우지 않는다.
+it.each([
+  [{ kind: 'changed', count: 3 }, '메모 3개의 링크도 바꿨습니다'],
+  [{ kind: 'duplicateTitle' }, '같은 제목의 메모가 더 있어 링크는 바꾸지 않았습니다'],
+  [{ kind: 'unlinkableTitle' }, '이 제목은 링크로 적을 수 없어 다른 메모의 링크는 바꾸지 않았습니다'],
+  [{ kind: 'none' }, null],
+])('링크 변경 결과 %j 를 알린다', async (linkChange, message) => {
+  vi.mocked(invoke).mockResolvedValue({ note, linkChange });
+  const { result, saved } = setup();
+  const before = result.current.toasts.map((toast) => toast.id);
+  act(() => { result.current.draft.startEdit(note); result.current.draft.change({ title: '새 제목' }); });
+  await act(async () => { expect(await result.current.draft.save()).toBe(true); });
+  expect(saved).toHaveBeenCalledWith(note);
+  const added = result.current.toasts.filter((toast) => !before.includes(toast.id));
+  expect(added.map((toast) => [toast.kind, toast.message])).toEqual(message ? [['info', message]] : []);
+});
+
+// TC-LINK-33: 저장 확인에서 [저장]을 골라 옮겨도 알림이 나오고, 고친 것이 없으면 알리지 않는다.
+it('확인창의 저장은 알리고 고치지 않은 저장은 알리지 않는다', async () => {
+  vi.mocked(invoke).mockResolvedValue({ note, linkChange: { kind: 'changed', count: 9 } });
+  const { result } = setup();
+  const added = () => result.current.toasts.filter((toast) => toast.message === '메모 9개의 링크도 바꿨습니다');
+  act(() => { result.current.draft.startEdit(note); });
+  await act(async () => { await result.current.draft.save(); });
+  expect(invoke).not.toHaveBeenCalled();
+  expect(added()).toHaveLength(0);
+  const moved = vi.fn();
+  act(() => { result.current.draft.startEdit(note); result.current.draft.change({ title: '새 제목' }); });
+  act(() => { result.current.draft.guard(moved); });
+  await act(async () => { result.current.draft.answer('save'); });
+  await waitFor(() => expect(moved).toHaveBeenCalled());
+  expect(added()).toHaveLength(1);
+});
+
+// TC-LINK-33: 저장에 실패하면 편집기를 그대로 두고 링크 알림은 없다.
+it('저장 실패에는 초안을 유지한다', async () => {
+  vi.mocked(invoke).mockRejectedValue({ code: 'VALIDATION', field: 'title', message: '링크 저장 실패' });
+  const { result, saved } = setup();
+  const infos = () => result.current.toasts.filter((toast) => toast.kind === 'info').length;
+  const before = infos();
+  act(() => { result.current.draft.startEdit(note); result.current.draft.change({ title: '새 제목' }); });
+  await act(async () => { expect(await result.current.draft.save()).toBe(false); });
+  expect(result.current.draft.draft?.title).toBe('새 제목');
+  expect(result.current.draft.error?.message).toBe('링크 저장 실패');
+  expect(saved).not.toHaveBeenCalled();
+  expect(infos()).toBe(before);
+});
