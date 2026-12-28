@@ -4,7 +4,7 @@ Codex(구현 담당)가 이 저장소에서 코드를 작성할 때 따르는 �
 
 ## 프로젝트
 
-Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Phase 1(메모 저장, 분류 트리, 검색, 휴지통, 첫 화면)은 완성되었고(`v0.1.0`), 현재 범위는 **Phase 2 (비밀번호 값 잠금)** 이다.
+Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고 다시 꺼내 쓰는 **로컬 우선 데스크톱 앱**이다. Phase 1(메모 저장, 분류 트리, 검색, 휴지통, 첫 화면, `v0.1.0`)과 Phase 2(비밀번호 값 잠금, `v0.2.0`)는 완성되었고, 현재 범위는 **`0.3.0` (메모 링크와 md 내보내기)** 이다.
 
 - 우선 플랫폼: **Windows**
 - 서버 없음. 모든 데이터는 PC의 SQLite 파일 하나에 저장한다.
@@ -17,6 +17,8 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
   - 01 개요 · 02 요구사항(R-xx, N-xx, D-x) · 03 시스템 구성(기술, 폴더 구조, 계층 규칙) · 04 업무 흐름(BF-xx, P-x) · 05 기능 흐름(F-xx, S-x) · 06 화면 구성·이동(V-x) · 07 화면 상세(U-x) · **08 명령(API) 계약(K-x) — `src/api/`와 `commands/`는 08의 이름·타입을 그대로 쓴다** · 09 DB 설계(B-x) · **10 테이블 상세(T-x) — `0001_init.sql`은 10 · 10.8을 그대로 쓴다** · 11 호출 순서(Q-x) · **12 권한·보안(W-x) — capabilities와 CSP는 12의 JSON을 그대로 쓴다** · **13 오류 처리(X-x) — 오류 문구는 13을 그대로 쓴다** · 14 테스트(TC-xx, Y-x) · 15 배포·운영(Z-x)
 - **Phase 2 설계**는 `plan_261228_p2_*` 네 문서다. 번호는 Phase 1에 이어지고, Phase 1 규칙과 다르면 Phase 2 문서를 따른다.
   - p2_02 요구사항(R-12~, N-07~, D-7~) · p2_04 흐름과 화면(F-17~, DLG-10~) · **p2_08 암호화·테이블·명령·오류 — SQL, 이름, 타입, 문구를 그대로 쓴다** · p2_14 테스트(TC-SEC)와 작업 경계
+- **`0.3.0` 설계**는 `plan_261228_p5_*` 네 문서다. 번호는 이어지고, 앞 단계의 규칙과 다르면 이 문서를 따른다.
+  - p5_02 요구사항(R-34~, N-13~, D-10~) · p5_04 흐름과 화면(F-25~, DLG-15~) · **p5_08 링크 해석·명령·내보내기·오류 — 규칙, 이름, 타입, 문구를 그대로 쓴다** · p5_14 테스트(TC-LINK)와 작업 경계
 - 설계 문서와 다르게 구현해야 할 이유가 있으면 **임의로 바꾸지 말고**, 구현은 설계대로 하거나 멈춘 뒤 보고에 이유를 적는다.
 - 설계 문서가 모호하거나 빠진 부분은 가장 단순한 방법으로 구현하고 보고에 「가정」으로 적는다.
 - 설계 문서(`docs/plans/`), `CLAUDE.md`, `AGENTS.md`는 수정하지 않는다.
@@ -34,6 +36,7 @@ Recall은 메모·명령어·링크 등 오래 보관할 자료를 모아 두고
 | 코드 강조 (보기 모드) | Shiki — 필요한 언어·테마만 번들에 포함(목록: 07 · 7.6.1). CDN·원격 로딩 금지. JavaScript 정규식 엔진 + `codeToTokens` 사용, WASM 엔진과 `codeToHtml` 금지(12 · 12.4) |
 | Rust | rusqlite **0.43**(`bundled`. rusqlite_migration과 맞는 버전이라 0.44로 올리지 않는다, 03 · 3.2), rusqlite_migration, serde, serde_json, thiserror, tracing, tracing-subscriber, tracing-appender, chrono(백업 파일 이름 전용), url, tauri-plugin-opener, tauri-plugin-dialog, tauri-plugin-window-state, tauri-plugin-single-instance — **플러그인은 모두 Rust 쪽에서만 사용, 화면 권한 없음** |
 | 암호화 (Phase 2) | chacha20poly1305, argon2, getrandom, zeroize, arboard(`default-features = false`), windows **0.62.2**(Tauri와 같은 버전). 정확한 버전은 p2_08 · 2.2 |
+| 메모 링크 (`0.3.0`) | Rust pulldown-cmark(`default-features = false`), 화면 @codemirror/autocomplete. 정확한 버전은 p5_08 · 1.2 |
 | 검색 | SQLite FTS5 trigram. 검색어가 3글자 미만이면 `LIKE` |
 
 새 의존성을 추가하려면 보고에 이름과 이유를 적는다. 위 목록 밖의 큰 라이브러리(SQLx, Tantivy, Zustand, 상태 관리·UI 프레임워크 등)는 프롬프트에서 허용한 경우에만 쓴다.
@@ -72,6 +75,7 @@ src-tauri/
 - 모든 명령은 일반 `fn`에 **`#[tauri::command(async)]`**를 붙인다. `(async)`가 없으면 메인 스레드에서 실행되어 창이 멈춘다(13 · X-1). `async fn`은 쓰지 않는다.
 - DB 연결은 `AppState { db: Mutex<Connection>, db_path: PathBuf }` 하나를 공유한다. 잠금은 `lock().unwrap_or_else(PoisonError::into_inner)`로 얻는다(13 · X-7).
 - `updated_at`·`deleted_at`·`favorited_at`에는 `max(now, created_at)`을 저장한다(13 · X-3).
+- 본문에서 메모 링크 `[[ ]]`를 찾고 해석하는 코드는 `services/note_links.rs`에만 둔다. 화면은 Rust가 준 위치를 쓴다(p5_08 · A-5).
 - 소문자로 바꾼 문자열에서 얻은 위치로 원문을 자르지 않는다(글자 경계가 달라 panic이 날 수 있음).
 - 오류는 `AppError`(thiserror)로 모으고, 화면에 직렬화해 보낸다. 라이브러리 오류 메시지를 그대로 화면에 노출하지 않는다.
 - `unwrap()`·`expect()`는 테스트 코드와 앱 시작 시 복구할 수 없는 경우에만 쓴다.
@@ -133,7 +137,7 @@ src-tauri/
 ## 보안 규칙
 
 - 외부로 나가는 네트워크 요청 코드를 넣지 않는다(텔레메트리, CDN 폰트·스크립트, 원격 이미지 포함).
-- Tauri capabilities는 화면에 `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-destroy` 세 개만 연다. `core:default`는 쓰지 않는다(12 · 12.3). 더 필요하면 추가하지 말고 이유와 함께 보고한다. 플러그인(opener, dialog, window-state, single-instance) 권한은 화면에 주지 않는다. 파일 시스템·셸 플러그인은 추가하지 않는다. 파일 쓰기는 Rust가 직접 연 저장 대화상자가 돌려준 경로에만 한다(08 · K-1).
+- Tauri capabilities는 화면에 `core:event:allow-listen`, `core:event:allow-unlisten`, `core:window:allow-destroy` 세 개만 연다. `core:default`는 쓰지 않는다(12 · 12.3). 더 필요하면 추가하지 말고 이유와 함께 보고한다. 플러그인(opener, dialog, window-state, single-instance) 권한은 화면에 주지 않는다. 파일 시스템·셸 플러그인은 추가하지 않는다. 파일 쓰기는 Rust가 직접 연 대화상자가 돌려준 경로에만 한다(08 · K-1). md 내보내기는 고른 폴더 안에 새로 만든 폴더에만 쓰고, 있는 파일을 덮어쓰지 않는다(p5_08 · 5절).
 - CSP를 설정하고 외부 스크립트와 인라인 스크립트를 허용하지 않는다.
 - 앱 창은 `on_navigation`으로 앱 자신의 주소만 허용한다(12 · 12.5).
 - 로그에 메모 제목·본문, 분류 이름, 검색어, 링크 주소, 내보내기 경로를 남기지 않는다(12 · 12.7).
