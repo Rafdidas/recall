@@ -122,7 +122,7 @@ git 작성자 이메일이 noreply 주소인지, origin/main과 같은지, 테�
 | `npm run tauri dev` | | | **쓰지 않는다** |
 
 - 두 배포 빌드는 **같은 자리**(`src-tauri\target\release\recall.exe`)에 만들어진다. 실제로 쓸 파일은 복사 직전에 다시 빌드한다.
-- 실제로 쓰는 앱은 `%LOCALAPPDATA%\Recall\recall.exe`다. 새 버전으로 바꾸는 순서는 [15 · 15.4](plans/plan_261222_15_배포및운영.md)를 따른다.
+- 실제로 쓰는 앱은 `%LOCALAPPDATA%\Recall\recall.exe`다. 새 버전으로 바꿀 때는 버전을 올려 커밋한 뒤 `npm run update:app`을 실행한다. 하는 일과 앞뒤 순서는 [15 · 15.4](plans/plan_261222_15_배포및운영.md)에 있다.
 
 ## 5. 실제 메모를 다른 PC에서 쓰려면
 
@@ -230,7 +230,7 @@ cargo run --release --manifest-path src-tauri/Cargo.toml --example seed_dev -- "
 - [x] Phase 2 작업 16~20 구현과 검증
 - [ ] 잠긴 값을 복사한 뒤 `Win+V` 기록에 없는지 확인 (MAN-15)
 - [ ] 다른 PC에서 복구 비밀번호로 잠긴 값이 열리는지 확인 (MAN-18, 아래)
-- [ ] 버전을 `0.2.0`으로 올리고 실제 파일로 바꾸기 ([순서](plans/plan_261228_p2_14_테스트와구현계획.md) 6절)
+- [ ] 버전을 `0.2.0`으로 올려 커밋하고 `npm run update:app`으로 바꾸기 ([순서](plans/plan_261228_p2_14_테스트와구현계획.md) 6절)
 - [ ] `v0.2.0`으로 바꾸기 전까지 비밀번호는 메모에 새로 적지 않기 (DB와 백업이 암호화되지 않음)
 - [ ] 배포한다면: 라이선스, 서명과 백신 경고, exe에 남는 빌드 경로 점검, README의 내려받기 안내
 

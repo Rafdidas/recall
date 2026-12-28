@@ -9,7 +9,9 @@
     "tauri": "tauri",
     "test": "vitest run",
     "dev:app": "tauri dev --config src-tauri/tauri.dev.conf.json",
-    "build:check": "tauri build --config src-tauri/tauri.dev.conf.json"
+    "build:check": "tauri build --config src-tauri/tauri.dev.conf.json",
+    "update:app": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/update-app/update-app.ps1",
+    "test:update-app": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/update-app/update-app.test.ps1"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
