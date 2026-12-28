@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createQueryClient } from '../../api/queryClient';
 import { makeSecretMark } from '../../lib/secretMark';
+import { VaultProvider } from '../vault/VaultProvider';
 import { DetailPane } from './DetailPane';
 
 const state = vi.hoisted(() => ({ body: '', deletedAt: null as number | null, info: vi.fn(), error: vi.fn() }));
@@ -16,8 +17,8 @@ vi.mock('../../api/queries', () => ({ useNote: () => ({ data: {
 const mark = makeSecretMark(12);
 
 function showPane(onEdit = vi.fn()) {
-  return render(<QueryClientProvider client={createQueryClient()}><DetailPane noteId={1} failure={null}
-    onRetry={() => {}} onSelectList={() => {}} onEdit={onEdit} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={createQueryClient()}><VaultProvider><DetailPane noteId={1} failure={null}
+    onRetry={() => {}} onSelectList={() => {}} onEdit={onEdit} /></VaultProvider></QueryClientProvider>);
 }
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); state.deletedAt = null; });
@@ -35,7 +36,7 @@ it('칩 복사와 알림', async () => {
 // TC-SEC-26: 실패한 칩 복사는 오류 알림을 하나 보낸다.
 it('칩 복사 실패를 알린다', async () => {
   state.body = mark;
-  vi.mocked(invoke).mockRejectedValue({ code: 'VAULT_LOCKED', message: '오류' });
+  vi.mocked(invoke).mockRejectedValue({ code: 'SECRET_UNREADABLE', message: '오류' });
   showPane();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '잠긴 값, 복사' })));
   expect(state.error).toHaveBeenCalledExactlyOnceWith('오류');

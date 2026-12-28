@@ -8,6 +8,7 @@ import type { DraftControl } from '../../state/useDraft';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryError } from '../../components/QueryError';
 import { useToasts } from '../../state/useToasts';
+import { SecretRevealProvider } from '../notes/SecretRevealProvider';
 import { SecretCopyProvider } from '../notes/SecretCopyProvider';
 import { NoteView } from '../notes/NoteView';
 import { TrashNoteView } from '../trash/TrashNoteView';
@@ -82,7 +83,7 @@ export function DetailPane({
         onRetry={() => void query.refetch()}
       />
     ) : null;
-  return <SecretCopyProvider>{query.data.deletedAt !== null ? (
+  return <SecretCopyProvider><SecretRevealProvider key={JSON.stringify([query.data.id, query.data.body])}>{query.data.deletedAt !== null ? (
     <TrashNoteView note={query.data} onOpenLink={openLink} onCopyError={copyError}
       onRestore={() => trashControls?.restore(query.data!.id, true)}
       onDelete={() => trashControls?.askDelete(query.data!.id, query.data!.title)} />
@@ -91,5 +92,5 @@ export function DetailPane({
       onEdit={onEdit ? () => onEdit(query.data!) : undefined}
       onEditCategories={onEditCategories ? () => onEditCategories(query.data!) : undefined}
       onTrash={onTrash ? () => onTrash(query.data!.id) : undefined} />
-  )}</SecretCopyProvider>;
+  )}</SecretRevealProvider></SecretCopyProvider>;
 }

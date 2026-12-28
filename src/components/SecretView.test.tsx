@@ -19,8 +19,8 @@ it('본문의 여러 위치에 칩을 표시한다', async () => {
 
 // TC-SEC-26: 요청이 진행 중이면 중복 클릭을 막고 편집 더블 클릭을 전파하지 않는다.
 it('칩 복사는 중복되지 않고 더블 클릭이 전파되지 않는다', async () => {
-  let finish!: () => void;
-  const copy = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  let finish!: (value: boolean) => void;
+  const copy = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
   const edit = vi.fn();
   render(<SecretCopyContext.Provider value={copy}><div onDoubleClick={edit}><MarkdownView body={mark} onOpenLink={() => {}} onCopyError={() => {}} /></div></SecretCopyContext.Provider>);
   const button = screen.getByRole('button', { name: '잠긴 값, 복사' });
@@ -30,7 +30,7 @@ it('칩 복사는 중복되지 않고 더블 클릭이 전파되지 않는다', 
   expect(copy).toHaveBeenCalledTimes(1);
   expect(copy).toHaveBeenCalledWith(mark, 'chip');
   expect(edit).not.toHaveBeenCalled();
-  await act(async () => finish());
+  await act(async () => finish(true));
 });
 
 // TC-SEC-30: 표시가 주소나 글자에 있으면 어떤 링크도 열지 않는다.
@@ -86,7 +86,7 @@ it('이미지 주소에 표시가 있으면 링크를 만들지 않는다', () =
 
 // TC-SEC-26: 실패한 복사는 표시하지 않고 재시도할 수 있다.
 it('실패한 복사를 다시 보낸다', async () => {
-  const copy = vi.fn().mockRejectedValueOnce(new Error('실패')).mockResolvedValueOnce(undefined);
+  const copy = vi.fn().mockRejectedValueOnce(new Error('실패')).mockResolvedValueOnce(true);
   render(<SecretCopyContext.Provider value={copy}><MarkdownView body={mark} onOpenLink={() => {}} onCopyError={() => {}} /></SecretCopyContext.Provider>);
   const button = screen.getByRole('button', { name: '잠긴 값, 복사' });
   expect(button.getAttribute('type')).toBe('button');
@@ -105,7 +105,7 @@ it('복사 완료 표시를 1.5초 뒤 지운다', async () => {
     if (ms === 1500 && typeof fn === 'function') callback = fn as () => void;
     return original(fn, ms);
   }) as typeof setTimeout);
-  render(<SecretCopyContext.Provider value={async () => {}}><MarkdownView body={mark} onOpenLink={() => {}} onCopyError={() => {}} /></SecretCopyContext.Provider>);
+  render(<SecretCopyContext.Provider value={async () => true}><MarkdownView body={mark} onOpenLink={() => {}} onCopyError={() => {}} /></SecretCopyContext.Provider>);
   const button = screen.getByRole('button', { name: '잠긴 값, 복사' });
   await act(async () => fireEvent.click(button));
   expect(button.textContent).toContain('복사됨');

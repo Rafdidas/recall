@@ -1,4 +1,5 @@
 // 화면 상태와 각 기능을 메인 창의 세 영역에 연결한다.
+import { VaultProvider, useVault } from './features/vault/VaultProvider';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from './api/queryClient';
@@ -94,7 +95,8 @@ function View() {
   // 내보내는 중에는 쓰다 만 임시 파일이 남지 않게 앱 창 닫기를 무시한다.
   const status = useCallback(() => ({ ...latest.current.draft.getStatus(), isBusy: settings.exporting.isRunning() }),
     [settings.exporting.isRunning]);
-  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null || settings.open;
+  const vault = useVault();
+  const dialogOpen = dialogs.dialog !== null || trash.dialog !== null || settings.open || vault.open;
   // 창 닫기의 저장 확인(DLG-1)이 분류·휴지통 대화상자와 겹치지 않게 먼저 닫는다.
   const guardClose = useCallback((action: () => void) => {
     if (latestDialogs.current.isRunning() || latestTrash.current.isRunning()) return;
@@ -211,7 +213,7 @@ export default function App() {
       restart={() => window.location.reload()}
     >
       <QueryClientProvider client={client}>
-        <View />
+        <VaultProvider><View /></VaultProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );
