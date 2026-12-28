@@ -22,3 +22,27 @@ it('도구 명령을 실행하고 저장 중에는 비활성화한다', () => {
   screen.rerender(<EditorToolbar editorRef={ref} readOnly canLock={false} onLock={vi.fn()} />);
   expect((screen.getByRole('button', { name: '링크' }) as HTMLButtonElement).disabled).toBe(true);
 });
+
+// TC-NOTE-12: 좁은 도구 줄에서는 아이콘, 440px 이상에서는 글자를 보인다. 이름은 그대로다.
+it.each(['코드 블록', '링크'])('%s 버튼은 글자와 아이콘 중 너비에 맞는 하나만 보인다', (name) => {
+  const screen = render(<EditorToolbar editorRef={createRef()} readOnly={false} canLock={false} onLock={vi.fn()} />);
+  const button = screen.getByRole('button', { name });
+  const icon = button.querySelector('svg')!;
+  const text = screen.getByText(name, { selector: 'span' });
+  expect(button.contains(text)).toBe(true);
+  expect(icon.getAttribute('width')).toBe('16');
+  expect(icon.classList.contains('@min-[440px]:hidden')).toBe(true);
+  expect(text.classList.contains('hidden')).toBe(true);
+  expect(text.classList.contains('@min-[440px]:inline')).toBe(true);
+});
+
+// TC-NOTE-12: 도구 줄의 버튼은 글자가 줄바꿈되거나 눌려 줄어들지 않는다.
+it('모든 서식 버튼에 줄바꿈 방지가 있다', () => {
+  const screen = render(<EditorToolbar editorRef={createRef()} readOnly={false} canLock={false} onLock={vi.fn()} />);
+  const buttons = screen.getAllByRole('button');
+  expect(buttons).toHaveLength(5);
+  for (const button of buttons) {
+    expect(button.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(button.classList.contains('shrink-0')).toBe(true);
+  }
+});

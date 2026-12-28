@@ -80,3 +80,20 @@ it('제목 오류가 나면 제목으로 초점을 옮긴다', () => {
   rerender(<NoteEditor {...props} error={{ field: 'title', message: '제목 오류' }} />);
   expect(document.activeElement).toBe(screen.getByLabelText('제목'));
 });
+
+// TC-NOTE-12: 도구 줄 너비가 기준이며, 좁으면 Ctrl+S 글자만 눈에서 숨기고 이름은 남긴다.
+it('좁은 도구 줄 규칙을 지정한다', () => {
+  const props = { draft: { session: 1, noteId: null, categoryId: null, title: '제목', body: '본문' },
+    isSaving: false, error: null, onChange: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), addSecret: vi.fn(), getSecret: vi.fn() };
+  render(<NoteEditor {...props} />);
+  const toolbar = screen.getByRole('toolbar', { name: '본문 서식' });
+  expect(toolbar.parentElement!.classList.contains('@container')).toBe(true);
+  for (const button of toolbar.parentElement!.querySelectorAll('button')) {
+    expect(button.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(button.classList.contains('shrink-0')).toBe(true);
+  }
+  expect(screen.getByRole('button', { name: /저장 Ctrl\+S/ })).toBeTruthy();
+  const shortcut = screen.getByText('Ctrl+S');
+  expect(shortcut.classList.contains('sr-only')).toBe(true);
+  expect(shortcut.classList.contains('@min-[440px]:not-sr-only')).toBe(true);
+});

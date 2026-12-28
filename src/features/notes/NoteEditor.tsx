@@ -58,14 +58,15 @@ export function NoteEditor({ draft, isSaving, confirming, error, onChange, onSav
         else if (event.target === editor.current?.view.contentDOM) lastFocus.current = 'body';
       }}
     >
-      <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-background">
+      {/* 도구 줄의 너비를 기준(@container)으로 버튼 모양을 정한다. */}
+      <div className="@container sticky top-0 z-20 flex h-12 items-center justify-between gap-2 bg-background">
         <EditorToolbar editorRef={editor} readOnly={isSaving} canLock={hasSelection} onLock={() => void lock()} />
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" className={FOCUS_RING} disabled={isSaving} onClick={onCancel}>
+          <Button size="sm" variant="outline" className={`${FOCUS_RING} shrink-0 whitespace-nowrap`} disabled={isSaving} onClick={onCancel}>
             취소
           </Button>
-          <Button size="sm" className={FOCUS_RING} disabled={isSaving} onClick={onSave}>
-            저장 <span>Ctrl+S</span>
+          <Button size="sm" className={`${FOCUS_RING} shrink-0 whitespace-nowrap`} disabled={isSaving} onClick={onSave}>
+            저장 <span className="sr-only @min-[440px]:not-sr-only">Ctrl+S</span>
           </Button>
         </div>
       </div>
