@@ -117,9 +117,9 @@ export function useDraft(onSaved: (note: Note) => void, onDiscard: () => void): 
       const newSecrets = Array.from(ids, (tempId) => ({ tempId, value: secrets.current.get(tempId)! }));
       let note: Note;
       try {
-        const result = await run(() => value.noteId === null
+        const result = await run(async () => value.noteId === null
           ? createNote({ title: value.title, body: value.body, categoryId: value.categoryId, newSecrets })
-          : updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets }));
+          : (await updateNote({ id: value.noteId, title: value.title, body: value.body, newSecrets })).note);
         if (result.status === 'cancelled') return false;
         note = result.value;
       } catch (caught) {

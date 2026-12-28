@@ -66,6 +66,34 @@ pub fn search_titles(
     rows.collect()
 }
 
+/// 제목을 바꿀 때 링크를 고칠 수 있는 다른 메모를 휴지통까지 ID 순서로 고른다.
+pub fn rename_candidates(
+    conn: &Connection,
+    id: i64,
+    title_part: &str,
+) -> rusqlite::Result<Vec<Candidate>> {
+    let pattern = format!("%{}%", escape_like(title_part));
+    let mut stmt = conn.prepare(
+        r"SELECT id, title, body FROM note
+          WHERE id <> ?1 AND body LIKE '%[[%' AND body LIKE ?2 ESCAPE '\'
+          ORDER BY id",
+    )?;
+    let rows = stmt.query_map(params![id, pattern], |r| {
+        Ok(Candidate {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            body: r.get(2)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// 링크만 고친 본문을 저장한다. 사용자가 고친 것이 아니므로 updated_at은 그대로 둔다.
+pub fn update_body(conn: &Connection, id: i64, body: &str) -> rusqlite::Result<()> {
+    conn.execute("UPDATE note SET body = ?1 WHERE id = ?2", params![body, id])?;
+    Ok(())
+}
+
 /// 본문에 `[[`와 제목 글자가 모두 있는 다른 메모(휴지통 제외)를 최신순으로 고른다.
 pub fn backlink_candidates(
     conn: &Connection,

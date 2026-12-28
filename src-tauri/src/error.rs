@@ -5,6 +5,8 @@ use thiserror::Error;
 pub(crate) const TITLE_REQUIRED: &str = "제목을 입력하세요";
 pub(crate) const TITLE_TOO_LONG: &str = "제목은 200자까지 쓸 수 있습니다";
 pub(crate) const BODY_TOO_LONG: &str = "본문이 너무 깁니다. 1MB까지 저장할 수 있습니다";
+pub(crate) const LINK_BODY_TOO_LONG: &str =
+    "링크를 바꾸면 1MB를 넘는 메모가 있어 저장하지 않았습니다. 제목을 줄여 주세요";
 pub(crate) const SAVE_NOT_FOUND: &str = "이미 삭제된 메모입니다. 필요한 내용은 복사해 두세요";
 pub(crate) const NOTE_NOT_FOUND: &str = "이미 삭제된 메모입니다";
 pub(crate) const SAVE_IN_TRASH: &str =

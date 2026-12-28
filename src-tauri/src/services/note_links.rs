@@ -2,8 +2,8 @@
 
 use crate::{
     db,
-    error::{AppError, NOTE_NOT_FOUND},
-    models::{Backlink, LinkState, NoteLink, ResolvedLink, TitleItem},
+    error::{AppError, LINK_BODY_TOO_LONG, NOTE_NOT_FOUND},
+    models::{Backlink, LinkChange, LinkState, NoteLink, ResolvedLink, TitleItem},
 };
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use rusqlite::Connection;
@@ -12,6 +12,8 @@ use std::{collections::HashMap, ops::Range};
 // 메모 제목의 길이 제한과 같다. 링크의 제목 부분에만 둔다.
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_TITLE_RESULTS: usize = 20;
+// 저장할 수 있는 본문의 최대 크기(1MB)다.
+const MAX_BODY_BYTES: usize = 1_048_576;
 const MAX_LINE_CHARS: usize = 120;
 // 긴 줄을 줄일 때 링크 앞에 남기려는 글자 수다.
 const LINE_LEAD_CHARS: usize = 30;
@@ -308,7 +310,6 @@ struct BodyLink {
     raw: RawLink,
     title: String,
     // 본문에서 제목 부분이 끝나는 바이트 위치
-    #[cfg_attr(not(test), allow(dead_code))]
     title_end: usize,
     label: String,
     state: LinkState,
@@ -338,6 +339,118 @@ fn resolve_links(raw: Vec<RawLink>, index: &TitleIndex) -> Vec<BodyLink> {
             }
         })
         .collect()
+}
+
+/// 두 제목이 링크에서 같은 제목인지 본다. 앞뒤 공백과 영문 대소문자만 다르면 같다.
+pub fn same_title(a: &str, b: &str) -> bool {
+    title_key(a) == title_key(b)
+}
+
+/// 제목을 바꾸기 전에 정해 둔 링크 고치기 계획이다.
+pub struct RenamePlan {
+    /// 편집 중인 메모의 본문. 자기 자신을 가리키는 링크가 고쳐져 있다.
+    pub body: String,
+    // 고쳐 저장할 다른 메모의 (ID, 새 본문)
+    others: Vec<(i64, String)>,
+    // 링크를 고치지 않는 까닭. 고치면 None
+    skipped: Option<LinkChange>,
+}
+
+impl RenamePlan {
+    /// 다른 메모를 저장한다. 1MB를 넘는 메모가 있으면 오류를 돌려줘 전체가 되돌아가게 한다.
+    pub fn save_others(self, conn: &Connection) -> Result<LinkChange, AppError> {
+        if let Some(change) = self.skipped {
+            return Ok(change);
+        }
+        for (id, body) in &self.others {
+            if body.len() > MAX_BODY_BYTES {
+                return Err(AppError::Validation {
+                    message: LINK_BODY_TOO_LONG.into(),
+                    field: Some("title"),
+                });
+            }
+            db::note_links::update_body(conn, *id, body)?;
+        }
+        Ok(match self.others.len() {
+            0 => LinkChange::None,
+            count => LinkChange::Changed { count },
+        })
+    }
+}
+
+// 본문의 링크 가운데 옛 제목으로 해석되는 것만 고른다.
+fn links_to(body: &str, index: &TitleIndex, key: &str) -> Vec<BodyLink> {
+    let mut links = resolve_links(find_links(body), index);
+    links.retain(|link| title_key(&link.title) == key);
+    links
+}
+
+// 링크 사이의 원문을 이어 붙이며 제목 부분만 바꾼다. 구분자와 보일 글자는 원문 그대로다.
+fn replace_titles(body: &str, links: &[BodyLink], new_title: &str) -> String {
+    let mut result = String::new();
+    let mut position = 0;
+    for link in links {
+        result.push_str(&body[position..link.raw.start + 2]);
+        if link.raw.in_table {
+            // 표 안의 `|`는 칸을 나누므로 `\|`로 적는다.
+            result.push_str(&new_title.replace('|', "\\|"));
+        } else {
+            result.push_str(new_title);
+        }
+        position = link.title_end;
+    }
+    result.push_str(&body[position..]);
+    result
+}
+
+/// 옛 제목을 가리키는 링크를 찾아 무엇을 고칠지 정한다(p5_08 · 3.4).
+/// 옛 제목으로 해석해야 하므로 제목을 저장하기 전에 불러야 한다.
+pub fn plan_rename(
+    conn: &Connection,
+    id: i64,
+    old_title: &str,
+    new_title: &str,
+    body: &str,
+) -> Result<RenamePlan, AppError> {
+    let index = TitleIndex::load(conn)?;
+    let key = title_key(old_title);
+    let own = links_to(body, &index, &key);
+    let title_part = old_title.split('|').next().unwrap_or_default();
+    let mut found = Vec::new();
+    for candidate in db::note_links::rename_candidates(conn, id, title_part)? {
+        let links = links_to(&candidate.body, &index, &key);
+        if !links.is_empty() {
+            found.push((candidate.id, candidate.body, links));
+        }
+    }
+    // 옛 제목의 다른 메모가 휴지통 밖에 있으면 어느 메모를 가리킨 것인지 알 수 없다.
+    let duplicated = index
+        .get(old_title)
+        .is_some_and(|same| same.alive.iter().any(|other| *other != id));
+    let skipped = if own.is_empty() && found.is_empty() {
+        Some(LinkChange::None)
+    } else if duplicated {
+        Some(LinkChange::DuplicateTitle)
+    } else if !can_link(new_title) {
+        Some(LinkChange::UnlinkableTitle)
+    } else {
+        None
+    };
+    if skipped.is_some() {
+        return Ok(RenamePlan {
+            body: body.to_string(),
+            others: Vec::new(),
+            skipped,
+        });
+    }
+    Ok(RenamePlan {
+        body: replace_titles(body, &own, new_title),
+        others: found
+            .into_iter()
+            .map(|(id, body, links)| (id, replace_titles(&body, &links, new_title)))
+            .collect(),
+        skipped,
+    })
 }
 
 /// 화면에 보낼 링크 목록. 링크가 없으면 제목을 읽지 않는다.

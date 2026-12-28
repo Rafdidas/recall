@@ -49,7 +49,7 @@ export async function backend(command: string, input?: any): Promise<unknown> {
   }
   if (command === 'update_note') {
     Object.assign(target!, { title: input.title, body: input.body });
-    return { ...target };
+    return { note: { ...target }, linkChange: { kind: 'none' } };
   }
   if (command === 'create_note') {
     const created = note(99, input.title);

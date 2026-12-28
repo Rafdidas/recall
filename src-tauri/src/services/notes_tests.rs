@@ -49,6 +49,7 @@ fn update(
         },
         now,
     )
+    .map(|result| result.note)
 }
 
 fn favorite(

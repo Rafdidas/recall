@@ -113,6 +113,27 @@ pub struct ResolveNoteLinkInput {
     pub from_id: i64,
 }
 
+/// 제목을 바꿀 때 다른 메모의 링크를 어떻게 했는지다.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum LinkChange {
+    None,
+    /// count는 링크를 바꾼 다른 메모의 수
+    Changed {
+        count: usize,
+    },
+    DuplicateTitle,
+    UnlinkableTitle,
+}
+
+/// 메모 수정의 결과다.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateNoteResult {
+    pub note: Note,
+    pub link_change: LinkChange,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteSummary {
@@ -582,6 +603,42 @@ mod tests {
         let resolve: ResolveNoteLinkInput =
             serde_json::from_value(json!({"target":"a","fromId":3})).unwrap();
         assert_eq!(resolve.from_id, 3);
+    }
+
+    // TC-LINK-14: 저장 결과의 링크 처리 종류가 API 계약의 모양인지 확인한다.
+    #[test]
+    fn link_change_json_contract() {
+        for (change, value) in [
+            (LinkChange::None, json!({"kind":"none"})),
+            (
+                LinkChange::Changed { count: 2 },
+                json!({"kind":"changed","count":2}),
+            ),
+            (LinkChange::DuplicateTitle, json!({"kind":"duplicateTitle"})),
+            (
+                LinkChange::UnlinkableTitle,
+                json!({"kind":"unlinkableTitle"}),
+            ),
+        ] {
+            assert_eq!(serde_json::to_value(change).unwrap(), value);
+        }
+        let result = UpdateNoteResult {
+            note: Note {
+                id: 1,
+                title: "t".into(),
+                body: "".into(),
+                created_at: 1,
+                updated_at: 2,
+                deleted_at: None,
+                is_favorite: false,
+                categories: vec![],
+                links: vec![],
+            },
+            link_change: LinkChange::None,
+        };
+        let value = serde_json::to_value(result).unwrap();
+        assert_eq!(value["linkChange"], json!({"kind":"none"}));
+        assert_eq!(value["note"]["id"], json!(1));
     }
 
     // 분류와 연결 입력이 API의 camelCase 형태를 유지하는지 확인한다.

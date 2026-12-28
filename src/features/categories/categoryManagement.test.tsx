@@ -45,7 +45,8 @@ beforeEach(() => {
     }
     if (command === 'get_home') return Promise.resolve({ favorites: [], frequent: [], totalNotes: 1 });
     if (command === 'list_notes') return Promise.resolve([note]);
-    if (command === 'get_note' || command === 'update_note') return Promise.resolve(note);
+    if (command === 'get_note') return Promise.resolve(note);
+    if (command === 'update_note') return Promise.resolve({ note, linkChange: { kind: 'none' } });
     if (command === 'preview_category_deletion') {
       return Promise.resolve({ name: '대상', childCount, descendantCount: childCount, linkedNoteCount: 1,
         linkedNoteCountWithDescendants: 1, renamesIfKeepChildren: [] });
@@ -172,7 +173,7 @@ it('저장 중 삭제하면 편집기를 유지한다', async () => {
   fireEvent.click(screen.getByRole('button', { name: /저장/ }));
   await deleteCategory('명령어');
   expect((screen.getByLabelText('제목') as HTMLInputElement).value).toBe('바꾼 제목');
-  await act(async () => finish({ ...note, title: '바꾼 제목' }));
+  await act(async () => finish({ note: { ...note, title: '바꾼 제목' }, linkChange: { kind: 'none' } }));
   expect(screen.getByRole('button', { name: '홈' }).getAttribute('aria-current')).toBe('page');
 });
 

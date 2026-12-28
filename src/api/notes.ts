@@ -1,12 +1,12 @@
 // 메모와 휴지통 명령을 호출한다.
 import { call } from './client';
-import type { Backlink, ListRef, NewSecret, Note, NoteSummary, ResolvedLink, TitleItem } from './types';
+import type { Backlink, ListRef, NewSecret, Note, NoteSummary, ResolvedLink, TitleItem, UpdateNoteResult } from './types';
 
 export const createNote = (input: { title: string; body: string; categoryId: number | null; newSecrets: NewSecret[] }) =>
   call<Note>('create_note', input);
 
 export const updateNote = (input: { id: number; title: string; body: string; newSecrets: NewSecret[] }) =>
-  call<Note>('update_note', input);
+  call<UpdateNoteResult>('update_note', input);
 
 export const getNote = (input: { id: number; recordView: boolean }) =>
   call<Note>('get_note', input);

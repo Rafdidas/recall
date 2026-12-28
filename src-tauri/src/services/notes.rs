@@ -5,8 +5,9 @@ use crate::{
         SAVE_IN_TRASH, SAVE_NOT_FOUND, TITLE_REQUIRED, TITLE_TOO_LONG,
     },
     models::{
-        Category, CategoryPath, CreateNoteInput, EmptyTrashResult, GetNoteInput, ListRef, Note,
-        NoteCategoryInput, NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
+        Category, CategoryPath, CreateNoteInput, EmptyTrashResult, GetNoteInput, LinkChange,
+        ListRef, Note, NoteCategoryInput, NoteSummary, SetFavoriteInput, SetNoteCategoriesInput,
+        UpdateNoteInput, UpdateNoteResult,
     },
 };
 use rusqlite::Connection;
@@ -73,30 +74,46 @@ pub fn create_note(
 
 /// 내용이 같으면 쓰기를 생략해 수정 시각과 검색 색인을 유지한다.
 /// 시계가 뒤로 가도 수정 시각이 생성 시각보다 이르지 않게 한다.
+/// 제목이 바뀌면 옛 제목을 가리키던 링크도 같은 트랜잭션에서 바꾼다.
 pub fn update_note(
     conn: &mut Connection,
     input: UpdateNoteInput,
     now: i64,
-) -> Result<Note, AppError> {
+) -> Result<UpdateNoteResult, AppError> {
     let title = validate(&input.title, &input.body)?;
     super::secrets::validate(&input.body, &input.new_secrets)?;
     let tx = conn.transaction()?;
-    let mut note = active_note(&tx, input.id, SAVE_NOT_FOUND, SAVE_IN_TRASH)?;
-    if note.title != title || note.body != input.body || !input.new_secrets.is_empty() {
-        let body = super::secrets::save(
-            &tx,
-            input.id,
-            &input.body,
-            &note.body,
-            &input.new_secrets,
-            now,
-        )?;
-        db::notes::update(&tx, input.id, &title, &body, now.max(note.created_at))?;
-        note =
-            read_note(&tx, input.id)?.ok_or_else(|| AppError::Internal(INTERNAL.into(), None))?;
+    // 저장 전 확인에는 링크가 필요 없으므로 원본만 읽는다. 링크는 저장한 뒤에 한 번 해석한다.
+    let old =
+        db::notes::find(&tx, input.id)?.ok_or_else(|| AppError::NotFound(SAVE_NOT_FOUND.into()))?;
+    if old.deleted_at.is_some() {
+        return Err(AppError::NoteInTrash(SAVE_IN_TRASH.into()));
     }
+    let mut link_change = LinkChange::None;
+    if old.title != title || old.body != input.body || !input.new_secrets.is_empty() {
+        // 옛 제목으로 링크를 해석해야 하므로 제목을 저장하기 전에 계획을 세운다.
+        let rename = if super::note_links::same_title(&old.title, &title) {
+            None
+        } else {
+            Some(super::note_links::plan_rename(
+                &tx,
+                input.id,
+                &old.title,
+                &title,
+                &input.body,
+            )?)
+        };
+        let edited = rename.as_ref().map_or(&input.body, |plan| &plan.body);
+        let body = super::secrets::save(&tx, input.id, edited, &old.body, &input.new_secrets, now)?;
+        db::notes::update(&tx, input.id, &title, &body, now.max(old.created_at))?;
+        if let Some(plan) = rename {
+            link_change = plan.save_others(&tx)?;
+        }
+    }
+    let note =
+        read_note(&tx, input.id)?.ok_or_else(|| AppError::Internal(INTERNAL.into(), None))?;
     tx.commit()?;
-    Ok(note)
+    Ok(UpdateNoteResult { note, link_change })
 }
 
 /// 반복해서 켜도 처음 즐겨찾기한 시각을 보존해 정렬 순서를 유지한다.
@@ -308,6 +325,10 @@ pub fn remove_note_from_category(
     tx.commit()?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "note_rename_tests.rs"]
+mod rename_tests;
 
 #[cfg(test)]
 #[path = "notes_tests.rs"]

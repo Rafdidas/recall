@@ -4,6 +4,7 @@ use crate::{
     models::{
         CreateNoteInput, EmptyTrashResult, GetNoteInput, ListNotesInput, Note, NoteCategoryInput,
         NoteIdInput, NoteSummary, SetFavoriteInput, SetNoteCategoriesInput, UpdateNoteInput,
+        UpdateNoteResult,
     },
     services,
     state::AppState,
@@ -67,7 +68,10 @@ pub fn empty_trash(state: State<'_, AppState>) -> Result<EmptyTrashResult, AppEr
 
 /// 메모 수정을 작업 스레드에서 서비스로 전달한다.
 #[tauri::command(async)]
-pub fn update_note(input: UpdateNoteInput, state: State<'_, AppState>) -> Result<Note, AppError> {
+pub fn update_note(
+    input: UpdateNoteInput,
+    state: State<'_, AppState>,
+) -> Result<UpdateNoteResult, AppError> {
     let now = now_ms();
     let result = services::notes::update_note(&mut state.lock_db(), input, now);
     if let Err(error) = &result {

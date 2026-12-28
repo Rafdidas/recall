@@ -60,6 +60,7 @@ fn update(
         },
         20,
     )
+    .map(|result| result.note)
 }
 fn count(c: &Connection) -> i64 {
     c.query_row("SELECT count(*) FROM secret", [], |r| r.get(0))
@@ -362,7 +363,7 @@ fn save_and_search() {
         15,
     )
     .unwrap();
-    assert_eq!(renamed.body, n.body);
+    assert_eq!(renamed.note.body, n.body);
     assert_eq!(reveal(&c, id).unwrap().value, value);
     let found = search::search_notes(
         &c,

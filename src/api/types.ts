@@ -21,6 +21,13 @@ export type NoteLink = {
 export type TitleItem = { id: number; title: string; categories: CategoryPath[]; updatedAt: number };
 export type ResolvedLink = { title: string; notes: TitleItem[]; isSelf: boolean; inTrash: boolean };
 export type Backlink = { id: number; title: string; line: string };
+export type LinkChange =
+  | { kind: 'none' }
+  /** count는 링크를 바꾼 다른 메모의 수 */
+  | { kind: 'changed'; count: number }
+  | { kind: 'duplicateTitle' }
+  | { kind: 'unlinkableTitle' };
+export type UpdateNoteResult = { note: Note; linkChange: LinkChange };
 export type Category = { id: number; name: string; parentId: number | null };
 export type CategoryNode = Category & { noteCount: number; children: CategoryNode[] };
 export type ListRef =

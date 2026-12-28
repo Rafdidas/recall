@@ -42,7 +42,7 @@ beforeEach(() => {
     if (command === 'list_notes') return Promise.resolve(listed);
     if (command === 'get_note') return Promise.resolve(input!.id === 11 ? second : first);
     if (command === 'set_note_categories') return Promise.resolve({ ...first, categories: [] });
-    if (command === 'update_note') return Promise.resolve(first);
+    if (command === 'update_note') return Promise.resolve({ note: first, linkChange: { kind: 'none' } });
     if (command === 'remove_note_from_category') {
       listed = listed.filter((note) => note.id !== input!.noteId);
       return Promise.resolve();

@@ -258,7 +258,10 @@ fn cleanup_removes_file_plaintext_and_index_fragments() {
         .len(),
         1
     );
-    assert_eq!(reveal(&c, marks(&note.body)[0].id).unwrap().value, value);
+    assert_eq!(
+        reveal(&c, marks(&note.note.body)[0].id).unwrap().value,
+        value
+    );
     assert_eq!(
         c.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
             .unwrap(),
@@ -294,8 +297,8 @@ fn busy_checkpoint_keeps_pending_and_retries() {
     assert!(matches!(clean_old_text(&c), Err(AppError::CleanupFailed)));
     assert!(pending(&c));
     assert_eq!(
-        db::notes::find(&c, saved.id).unwrap().unwrap().body,
-        saved.body
+        db::notes::find(&c, saved.note.id).unwrap().unwrap().body,
+        saved.note.body
     );
     reader.execute_batch("ROLLBACK").unwrap();
     drop(reader);

@@ -31,7 +31,7 @@ beforeEach(() => {
   commands = {
     reveal_secret: () => ({ value: SAVED_VALUE }),
     copy_with_secrets: () => undefined,
-    update_note: (input) => ({ id: 1, ...input }),
+    update_note: (input) => ({ note: { id: 1, ...input }, linkChange: { kind: 'none' } }),
     clean_old_text: () => undefined,
     unlock_vault: () => undefined,
   };
